@@ -1785,7 +1785,7 @@ static irqreturn_t wacom_interrupt_pdct(int irq, void *dev_id)
 		}
 
 		input_report_switch(wac_i2c->input_dev_pen, SW_PEN_INSERTED,
-				    (wac_i2c->function_result & EPEN_EVENT_PEN_OUT));
+				    !(wac_i2c->function_result & EPEN_EVENT_PEN_OUT));
 		input_sync(wac_i2c->input_dev_pen);
 
 		if (wac_i2c->epen_blocked ||
@@ -1835,7 +1835,7 @@ static void pen_insert_work(struct work_struct *work)
 	}
 
 	input_report_switch(wac_i2c->input_dev_pen, SW_PEN_INSERTED,
-				(wac_i2c->function_result & EPEN_EVENT_PEN_OUT));
+				!(wac_i2c->function_result & EPEN_EVENT_PEN_OUT));
 	input_sync(wac_i2c->input_dev_pen);
 
 	input_info(true, &wac_i2c->client->dev, "%s : pen is %s\n", __func__,
