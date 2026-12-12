@@ -195,5 +195,9 @@ obj-$(CONFIG_SIOX)		+= siox/
 obj-$(CONFIG_GNSS)		+= gnss/
 obj-$(CONFIG_SENSORS_SSC)	+= sensors/
 
+obj-$(CONFIG_BATTERY_SAMSUNG)	+= battery_v2/
+
 # CCIC
 obj-y	+= ccic/
+
+obj-$(CONFIG_VBUS_NOTIFIER)	+= staging/samsung/sec_notifier/

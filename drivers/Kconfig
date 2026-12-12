@@ -237,6 +237,10 @@ source "drivers/gpu/msm/Kconfig"
 
 source "drivers/energy_model/Kconfig"
 
+source "drivers/battery_v2/Kconfig"
+
 source "drivers/ccic/Kconfig"
+
+source "drivers/staging/samsung/sec_notifier/Kconfig"
 
 endmenu
