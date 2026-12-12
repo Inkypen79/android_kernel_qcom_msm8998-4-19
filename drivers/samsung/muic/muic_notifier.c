@@ -3,7 +3,6 @@
 
 #include <linux/device.h>
 #include <linux/notifier.h>
-#include <linux/switch.h>
 #include <linux/muic/muic.h>
 #include <linux/muic/muic_notifier.h>
 #include <linux/sec_class.h>

@@ -28,11 +28,10 @@
 #include <linux/usb_notify.h>
 #endif
 
-#ifndef CONFIG_SWITCH
-#error "ERROR: CONFIG_SWITCH is not set."
-#endif /* CONFIG_SWITCH */
 
+#if defined(CONFIG_SWITCH)
 #include <linux/switch.h>
+#endif
 
 #include <linux/usb_notify.h>
 ////////////////////////////////////////////////////////////////////////////////
@@ -78,6 +77,7 @@ static char DP_Pin_Assignment_Print[7][40] =
 ////////////////////////////////////////////////////////////////////////////////
 int ccic_register_switch_device(int mode)
 {
+#if defined(CONFIG_SWITCH)
 	int ret = 0;
 	if (mode) {
 		ret = switch_dev_register(&switch_dock);
@@ -89,13 +89,16 @@ int ccic_register_switch_device(int mode)
 	} else {
 		switch_dev_unregister(&switch_dock);
 	}
+#endif
 	return 0;
 }
 
 static void ccic_send_dock_intent(int type)
 {
 	pr_info("%s: CCIC dock type(%d)\n", __func__, type);
+#if defined(CONFIG_SWITCH)
 	switch_set_state(&switch_dock, type);
+#endif
 }
 
 void ccic_send_dock_uevent(u32 vid, u32 pid, int state)
