@@ -80,6 +80,7 @@ obj-y				+= macintosh/
 obj-$(CONFIG_IDE)		+= ide/
 obj-$(CONFIG_CRYPTO)		+= crypto/
 obj-$(CONFIG_EXTCON)		+= extcon/
+obj-$(CONFIG_USE_MUIC)		+= muic/
 obj-y				+= scsi/
 obj-y				+= nvme/
 obj-$(CONFIG_ATA)		+= ata/
