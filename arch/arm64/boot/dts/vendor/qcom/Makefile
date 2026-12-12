@@ -451,6 +451,11 @@ sdm630-mtp.dtb \
         sda630-pm660a-qrd-hdk.dtb
 endif
 
+dtb-$(CONFIG_ARCH_MSM8998) += msm8998-sec-gts4llte-r02.dtb \
+	msm8998-sec-gts4llte-r03.dtb \
+	msm8998-sec-gts4llte-r04.dtb \
+	msm8998-sec-gts4llte-r06.dtb
+
 always		:= $(dtb-y)
 subdir-y	:= $(dts-dirs)
 clean-files    := *.dtb *.dtbo

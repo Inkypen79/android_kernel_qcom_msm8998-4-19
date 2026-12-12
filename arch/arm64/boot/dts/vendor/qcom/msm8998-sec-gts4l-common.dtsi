@@ -1,0 +1,593 @@
+/*
+ * Samsung Galaxy Tab S4 (gts4l) common board description for the 4.19
+ * msm8998 tree.
+ *
+ * Derived from Samsung's T835XXU5CVG2 kernel source (flattened gts4l device
+ * trees). Shared by the LTE (SM-T835) and Wi-Fi (SM-T830) models.
+ */
+
+#include "msm8998-v2.1.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/clock/qcom,rpmcc.h>
+#include "msm8998-sec-gts4l-pinctrl.dtsi"
+#include "msm8998-sec-gts4l-display.dtsi"
+#include "msm8998-sec-gts4l-peripherals.dtsi"
+
+/ {
+	compatible = "qcom,msm8998-mtp", "qcom,msm8998", "qcom,mtp";
+	qcom,msm-id = <292 0x20001>;
+
+	aliases {
+		serial0 = &uartblsp2dm1;
+	};
+};
+
+/*
+ * Memory map.
+ *
+ * Samsung's firmware (modem, ADSP, SLPI, venus, TZ) is built for Samsung's
+ * carve-outs, which differ from the Qualcomm reference layout in the 4.19
+ * tree. The PIL regions below must match the firmware on the device.
+ */
+/delete-node/ &removed_region2;
+/delete-node/ &pil_ipa_gpu_mem;
+/delete-node/ &pil_slpi_mem;
+/delete-node/ &pil_mba_mem;
+/delete-node/ &pil_video_mem;
+/delete-node/ &modem_mem;
+/delete-node/ &pil_adsp_mem;
+/delete-node/ &spss_mem;
+/delete-node/ &qseecom_mem;
+/delete-node/ &dfps_data_memory;
+
+&{/reserved-memory} {
+	/* 0x85800000 - 0x8a100000 is removed on Samsung's layout */
+	removed_region2: removed_region2@86200000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x86200000 0x0 0x3f00000>;
+	};
+
+	pil_adsp_mem: pil_adsp_region@8a500000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x8a500000 0x0 0x2700000>;
+	};
+
+	modem_mem: modem_region@8cc00000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x8cc00000 0x0 0x7800000>;
+	};
+
+	pil_video_mem: pil_video_region@94400000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x94400000 0x0 0x500000>;
+	};
+
+	pil_slpi_mem: pil_slpi_region@94900000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x94900000 0x0 0xc00000>;
+	};
+
+	pil_mba_mem: pil_mba_region@95500000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x95500000 0x0 0x200000>;
+	};
+
+	/* Shared with the modem through memshare (client 4) */
+	sec_modem_shared_mem: modem_shared_mem_region@96400000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x96400000 0x0 0x6000000>;
+	};
+
+	/* Samsung TZ expects QSEECOM at a fixed address */
+	qseecom_mem: qseecom_region@fb200000 {
+		compatible = "shared-dma-pool";
+		reusable;
+		reg = <0x0 0xfb200000 0x0 0x2400000>;
+	};
+
+	/*
+	 * Regions owned by Samsung's bootloader, debug and security
+	 * firmware. The kernel no longer uses TIMA/RKP, but the bootloader
+	 * and secure world still own these ranges, so keep them reserved.
+	 */
+	sec_ss_plog_mem: ss_plog@84b00000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x84b00000 0x0 0x400000>;
+	};
+
+	ramoops@84f00000 {
+		compatible = "ramoops";
+		reg = <0x0 0x84f00000 0x0 0x100000>;
+		record-size = <0x40000>;
+		console-size = <0x40000>;
+		ftrace-size = <0x40000>;
+		pmsg-size = <0x40000>;
+	};
+
+	sec_debug_mem: sec_debug_region@85000000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x85000000 0x0 0x800000>;
+	};
+
+	sec_tima_mem: tima_region@9f800000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x9f800000 0x0 0x200000>;
+	};
+
+	sec_rkp_mem: rkp_region@9fa00000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0x9fa00000 0x0 0xd00000>;
+	};
+
+	/*
+	 * The bootloader splash for 2560x1600 needs ~16 MB; trim the region
+	 * so it ends where Samsung's TIMA region starts.
+	 */
+	splash_region@9d600000 {
+		reg = <0x0 0x9d600000 0x0 0x2200000>;
+	};
+};
+
+&soc {
+	qcom,memshare {
+		qcom,client_4 {
+			compatible = "qcom,memshare-peripheral";
+			memory-region = <&sec_modem_shared_mem>;
+			qcom,peripheral-size = <0x6000000>;
+			qcom,client-id = <3>;
+			qcom,allocate-boot-time;
+			label = "modem";
+		};
+	};
+
+	bt_wcn3990: bt_wcn3990 {
+		compatible = "qca,wcn3990";
+		qca,bt-vdd-io-supply = <&pm8998_s3>;
+		qca,bt-vdd-xtal-supply = <&pm8998_s5>;
+		qca,bt-vdd-core-supply = <&pm8998_l7>;
+		qca,bt-vdd-pa-supply = <&pm8998_l17>;
+		qca,bt-vdd-ldo-supply = <&pm8998_l25>;
+		clocks = <&clock_rpmcc RPM_SMD_RF_CLK2_PIN>;
+		clock-names = "rf_clk2";
+		qca,bt-vdd-io-voltage-level = <1352000 1352000>;
+		qca,bt-vdd-xtal-voltage-level = <2040000 2040000>;
+		qca,bt-vdd-core-voltage-level = <1800000 1800000>;
+		qca,bt-vdd-pa-voltage-level = <1304000 1304000>;
+		qca,bt-vdd-ldo-voltage-level = <3312000 3312000>;
+		qca,bt-vdd-io-current-level = <1>;
+		qca,bt-vdd-xtal-current-level = <1>;
+		qca,bt-vdd-core-current-level = <1>;
+		qca,bt-vdd-pa-current-level = <1>;
+		qca,bt-vdd-ldo-current-level = <1>;
+	};
+};
+
+/* No SPSS firmware on this device; its carve-out overlaps the ADSP region */
+&{/soc/qcom,spss@1d00000} {
+	status = "disabled";
+	/delete-property/ memory-region;
+};
+
+/* The DSI PLL dynamic-refresh data region is not provided by Samsung's bootloader */
+&mdss_dsi0_pll {
+	/delete-property/ memory-region;
+};
+
+/*
+ * PMI8998: Samsung drives charging, fuel gauge, USB-C, haptics, flash and
+ * LEDs from S2MU004, BQ25898S, S2MM005 and KTD2692, so the PMI8998
+ * peripherals for those functions are unused. BOB stays under RPM control.
+ */
+&pmi8998_charger {
+	status = "disabled";
+};
+
+&pmi8998_fg {
+	status = "disabled";
+};
+
+&pmi8998_qnovo {
+	status = "disabled";
+};
+
+&pmi8998_pdphy {
+	status = "disabled";
+};
+
+&pmi8998_haptics {
+	status = "disabled";
+};
+
+&pmi8998_pwms {
+	status = "disabled";
+};
+
+&flash_led {
+	status = "disabled";
+};
+
+&bcl_sensor {
+	status = "disabled";
+};
+
+&pmi8998_rradc {
+	status = "disabled";
+};
+
+&{/soc/qcom,spmi@800f000/qcom,pmi8998@3/qcom,leds@d000} {
+	status = "disabled";
+};
+
+/* No SMB1381 parallel charger; BLSP2 QUP1 carries the S2MM005 instead */
+&smb138x {
+	status = "disabled";
+};
+
+/* PON: power key and volume down do not trigger resets on this board */
+&{/soc/qcom,spmi@800f000/qcom,pm8998@0/qcom,power-on@800} {
+	qcom,s3-debounce = <128>;
+
+	qcom,pon_1 {
+		qcom,support-reset = <0>;
+	};
+
+	qcom,pon_2 {
+		qcom,support-reset = <0>;
+	};
+
+	qcom,pon_3 {
+		qcom,s2-timer = <1000>;
+	};
+};
+
+/*
+ * PM8998 LDOs used differently on this board. Samsung's drivers look some of
+ * them up by regulator name (the FTS touchscreen asks for "tsp_io" and
+ * "tsp_avdd"), so the names matter as well as the voltages.
+ */
+&pm8998_l6 {
+	regulator-name = "tsp_io";
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+	regulator-boot-on;
+};
+
+&pm8998_l14 {
+	regulator-name = "nfc_vdd";
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+};
+
+&pm8998_l19 {
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <2800000>;
+};
+
+&pm8998_l22 {
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <2800000>;
+};
+
+&pm8998_l28 {
+	regulator-name = "tsp_avdd";
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+	regulator-boot-on;
+};
+
+/* GPU CPR: no corner above 670 MHz (matches the GPU table below) */
+&gfx_vreg {
+	regulator-max-microvolt = <8>;
+};
+
+/* Bluetooth HCI UART (WCN3990) */
+&blsp1_uart3_hs {
+	status = "okay";
+};
+
+/* DisplayPort over USB-C: AUX switch and HPD wiring */
+&mdss_dp_ctrl {
+	qcom,aux-en-gpio = <&tlmm 27 0>;
+	qcom,aux-sel-gpio = <&tlmm 39 0>;
+	qcom,usbplug-cc-gpio = <&tlmm 38 0>;
+	qcom,hpd-gpio = <&tlmm 80 0>;
+};
+
+/* Debug console: BLSP2 UART2 on GPIO 4/5 */
+&uartblsp2dm1 {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart_console_active>;
+};
+
+/* Storage */
+&ufsphy1 {
+	status = "okay";
+	vdda-phy-supply = <&pm8998_l1>;
+	vdda-pll-supply = <&pm8998_l2>;
+	vddp-ref-clk-supply = <&pm8998_l26>;
+	vdda-phy-max-microamp = <51400>;
+	vdda-pll-max-microamp = <14600>;
+	vddp-ref-clk-max-microamp = <100>;
+	vddp-ref-clk-always-on;
+};
+
+&ufs1 {
+	status = "okay";
+	vdd-hba-supply = <&gdsc_ufs>;
+	vdd-hba-fixed-regulator;
+	vcc-supply = <&pm8998_l20>;
+	vccq-supply = <&pm8998_l26>;
+	vccq2-supply = <&pm8998_s4>;
+	vcc-max-microamp = <750000>;
+	vccq-max-microamp = <560000>;
+	vccq2-max-microamp = <750000>;
+};
+
+/* microSD: card power is switched by the PCAL6524 expander (see peripherals) */
+&sdhc_2 {
+	status = "okay";
+	vdd-supply = <&pm8998_l21>;
+	qcom,vdd-voltage-level = <2950000 2960000>;
+	qcom,vdd-current-level = <200 800000>;
+
+	vdd-io-supply = <&pm8998_l13>;
+	qcom,vdd-io-voltage-level = <1808000 2960000>;
+	qcom,vdd-io-current-level = <200 22000>;
+
+	pinctrl-names = "active", "sleep";
+	pinctrl-0 = <&sdc2_clk_on &sdc2_cmd_on &sdc2_data_on &sdc2_cd_on>;
+	pinctrl-1 = <&sdc2_clk_off &sdc2_cmd_off &sdc2_data_off &sdc2_cd_off>;
+
+	qcom,clk-rates = <400000 20000000 25000000 50000000 100000000 200000000>;
+	qcom,bus-speed-mode = "SDR12", "SDR25", "SDR50", "DDR50", "SDR104";
+
+	cd-gpios = <&tlmm 95 GPIO_ACTIVE_LOW>;
+	sec,tflash-en-gpio = <&sec_pcal6524_22 0 GPIO_ACTIVE_HIGH>;
+};
+
+/*
+ * USB: no PMI8998 charger to provide VBUS/ID through extcon. Without extcon
+ * dwc3-msm starts in peripheral mode, which is what bring-up needs (adb).
+ * Samsung's S2MM005/usb_notify stack will take over role switching once
+ * ported. Host mode can be forced through the dwc3-msm "mode" sysfs node.
+ */
+&usb3 {
+	/delete-property/ extcon;
+};
+
+&qusb_phy0 {
+	qcom,qusb-phy-init-seq =
+		/* <value reg_offset> pairs, Samsung board tuning */
+		<0x13 0x04
+		 0x7c 0x18c
+		 0x80 0x2c
+		 0x0a 0x184
+		 0x00 0x21c
+		 0xa5 0x23c
+		 0x0d 0x240
+		 0x03 0x248
+		 0x19 0xb4>;
+	qcom,qusb-phy-host-init-seq =
+		<0x13 0x04
+		 0x7c 0x18c
+		 0x80 0x2c
+		 0x0a 0x184
+		 0x00 0x21c
+		 0x05 0x23c
+		 0x0d 0x240
+		 0x03 0x248
+		 0x19 0xb4>;
+};
+
+/* GPU: Samsung drops the 710 MHz level on this tablet */
+&msm_gpu {
+	qcom,initial-pwrlevel = <5>;
+
+	/delete-node/ qcom,gpu-pwrlevels;
+
+	qcom,gpu-pwrlevels {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		compatible = "qcom,gpu-pwrlevels";
+
+		qcom,gpu-pwrlevel@0 {
+			reg = <0>;
+			qcom,gpu-freq = <670000000>;
+			qcom,bus-freq = <12>;
+			qcom,bus-min = <11>;
+			qcom,bus-max = <12>;
+		};
+
+		qcom,gpu-pwrlevel@1 {
+			reg = <1>;
+			qcom,gpu-freq = <596000000>;
+			qcom,bus-freq = <11>;
+			qcom,bus-min = <9>;
+			qcom,bus-max = <12>;
+		};
+
+		qcom,gpu-pwrlevel@2 {
+			reg = <2>;
+			qcom,gpu-freq = <515000000>;
+			qcom,bus-freq = <11>;
+			qcom,bus-min = <9>;
+			qcom,bus-max = <12>;
+		};
+
+		qcom,gpu-pwrlevel@3 {
+			reg = <3>;
+			qcom,gpu-freq = <414000000>;
+			qcom,bus-freq = <9>;
+			qcom,bus-min = <8>;
+			qcom,bus-max = <11>;
+		};
+
+		qcom,gpu-pwrlevel@4 {
+			reg = <4>;
+			qcom,gpu-freq = <342000000>;
+			qcom,bus-freq = <8>;
+			qcom,bus-min = <5>;
+			qcom,bus-max = <9>;
+		};
+
+		qcom,gpu-pwrlevel@5 {
+			reg = <5>;
+			qcom,gpu-freq = <257000000>;
+			qcom,bus-freq = <5>;
+			qcom,bus-min = <3>;
+			qcom,bus-max = <8>;
+		};
+
+		qcom,gpu-pwrlevel@6 {
+			reg = <6>;
+			qcom,gpu-freq = <27000000>;
+			qcom,bus-freq = <0>;
+			qcom,bus-min = <0>;
+			qcom,bus-max = <0>;
+		};
+	};
+};
+
+/*
+ * Sensors: the SLPI sensor rail is switched by TLMM GPIO 26. Samsung's 4.4
+ * PIL driver toggled it through qcom,gpio-sensor-ldo around SLPI power-up;
+ * the 4.19 PIL driver does not, so hold the rail on through pinctrl until
+ * that hook is ported.
+ */
+&{/soc/qcom,ssc@5c00000} {
+	qcom,gpio-sensor-ldo = <&tlmm 26 0>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sec_sensor_ldo_active>;
+};
+
+/* Wi-Fi (WCN3990) */
+&{/soc/qcom,icnss@18800000} {
+	pinctrl-names = "default";
+	pinctrl-0 = <&sec_rome_cable_default>;
+};
+
+/* Keys and hall sensors use PM8998 GPIOs */
+&sec_gpio_keys {
+	pinctrl-names = "default";
+	pinctrl-0 = <&sec_key_vol_up_default>;
+};
+
+&sec_hall {
+	pinctrl-names = "default";
+	pinctrl-0 = <&sec_hall_default>;
+};
+
+&sec_certify_hall {
+	pinctrl-names = "default";
+	pinctrl-0 = <&sec_certify_hall_default>;
+};
+
+/*
+ * Audio: WCD934x (Tavil) codec with four TFA9896 speaker amplifiers on
+ * BLSP2 QUP5 (i2c_11). There are no WSA881x speakers, no WCD9335, no USB-C
+ * analog audio switch and no HPH enable/US-Euro switch GPIOs on this board.
+ */
+&snd_934x {
+	qcom,msm-mbhc-hphl-swh = <1>;
+	qcom,msm-mbhc-gnd-swh = <1>;
+	qcom,wsa-max-devs = <0>;
+	/delete-property/ qcom,wsa-devs;
+	/delete-property/ qcom,wsa-aux-dev-prefix;
+	/delete-property/ qcom,us-euro-gpios;
+	/delete-property/ qcom,hph-en0-gpio;
+	/delete-property/ qcom,hph-en1-gpio;
+	/delete-property/ qcom,usbc-analog-en1_gpio;
+	/delete-property/ qcom,usbc-analog-en2_n_gpio;
+};
+
+&wcd934x_cdc {
+	qcom,cdc-micbias2-mv = <2700>;
+	qcom,cdc-dmic-sample-rate = <2400000>;
+};
+
+/* The Tavil GPIO expander pins are unused on this board */
+&wcd {
+	status = "disabled";
+};
+
+&{/soc/slim@171c0000/tavil_codec/swr_master} {
+	status = "disabled";
+};
+
+&wsa_spkr_wcd_sd1 {
+	status = "disabled";
+};
+
+&wsa_spkr_wcd_sd2 {
+	status = "disabled";
+};
+
+&tavil_us_euro_sw {
+	status = "disabled";
+};
+
+&tavil_hph_en0 {
+	status = "disabled";
+};
+
+&tavil_hph_en1 {
+	status = "disabled";
+};
+
+&wcd_usbc_analog_en1_gpio {
+	status = "disabled";
+};
+
+&wcd_usbc_analog_en2n_gpio {
+	status = "disabled";
+};
+
+&wcd_us_euro_gpio {
+	status = "disabled";
+};
+
+&hph_en0_gpio {
+	status = "disabled";
+};
+
+&hph_en1_gpio {
+	status = "disabled";
+};
+
+/* No WCD9335 on this board; its pin controls overlap SPI10 (DBMD8) */
+&{/soc/slim@171c0000/tasha_codec} {
+	status = "disabled";
+};
+
+&snd_9335 {
+	status = "disabled";
+};
+
+/*
+ * No HDMI connector (video out is DisplayPort over USB-C) and no PCIe
+ * device. Their pins are used by the POGO keyboard I2C bus (GPIO 32-34),
+ * the grip sensor bus (GPIO 133) and the charger buses (GPIO 35, 37).
+ */
+&{/soc/qcom,hdmi_tx_8998@c9a0000} {
+	status = "disabled";
+};
+
+&{/soc/qcom,hdmi-cec@c9a0000} {
+	status = "disabled";
+};
+
+&pcie0 {
+	status = "disabled";
+};

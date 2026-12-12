@@ -1,0 +1,27 @@
+/dts-v1/;
+
+#include "msm8998-sec-gts4llte.dtsi"
+
+/ {
+	model = "Samsung GTS4LLTE PROJECT Rev04";
+	qcom,board-id = <8 4>;
+};
+
+/* Grip (SAR) sensor tuning used on Rev02-Rev04 boards */
+&sec_i2c_17 {
+	sx9320-i2c@28 {
+		sx9320,normal_thd = <0x1b>;
+	};
+};
+
+&sec_i2c_18 {
+	sx9320_wifi-i2c@2c {
+		sx9320_wifi,again = <0x6>;
+		sx9320_wifi,normal_thd = <0x1b>;
+	};
+
+	sx9320_wifi_sub-i2c@28 {
+		sx9320_wifi_sub,again = <0x6>;
+		sx9320_wifi_sub,normal_thd = <0x1b>;
+	};
+};
