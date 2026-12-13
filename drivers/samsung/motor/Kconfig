@@ -1,4 +1,4 @@
-config MOTOR_DRV_MAX77833
+ config MOTOR_DRV_MAX77833
 	tristate "Maxim MAX77833 motor"
 	default n
 	depends on MFD_MAX77833
@@ -16,12 +16,14 @@ config MOTOR_DRV_SM5720
 config SS_VIBRATOR
 	tristate "SS_VIBRATOR"
 	default n
+	depends on ANDROID_TIMED_OUTPUT
 	help
 	  Say Y to enable SAMSUNG VIBRATOR support
 
 config MOTOR_DRV2624
 	tristate "motor"
 	default n
+	depends on ANDROID_TIMED_OUTPUT
 	help
 	  Say Y to enable MOTOR DRV2624.
 
@@ -42,5 +44,6 @@ config MOTOR_S2MU004
 	tristate "s2mu004 haptic driver"
 	default n
 	depends on I2C
+	depends on ANDROID_TIMED_OUTPUT
 	help
 	 Say Y to include support for S.LSI S2MU004 Haptic driver.

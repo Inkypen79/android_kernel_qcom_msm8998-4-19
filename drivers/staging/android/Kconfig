@@ -23,6 +23,15 @@ config ANDROID_VSOC
 	  a 'cuttlefish' Android image inside QEmu. The driver interacts with
 	  a QEmu ivshmem device. If built as a module, it will be called vsoc.
 
+config ANDROID_TIMED_OUTPUT
+	bool "Timed output class driver"
+	default n
+	help
+	  Android timed_output class (/sys/class/timed_output), removed
+	  upstream in 4.14. Kept for the Samsung motor drivers
+	  (drivers/motor) and the vibrator HAL that uses
+	  /sys/class/timed_output/vibrator/enable.
+
 source "drivers/staging/android/ion/Kconfig"
 
 endif # if ANDROID
