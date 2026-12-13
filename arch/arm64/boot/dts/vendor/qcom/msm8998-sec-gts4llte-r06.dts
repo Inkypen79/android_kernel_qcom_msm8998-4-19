@@ -1,0 +1,8 @@
+/dts-v1/;
+
+#include "msm8998-sec-gts4llte.dtsi"
+
+/ {
+	model = "Samsung GTS4LLTE PROJECT Rev06";
+	qcom,board-id = <8 6>;
+};

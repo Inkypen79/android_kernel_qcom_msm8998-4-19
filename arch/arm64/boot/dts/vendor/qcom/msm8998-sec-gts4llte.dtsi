@@ -1,0 +1,22 @@
+/*
+ * Samsung Galaxy Tab S4 LTE (SM-T835, gts4llte).
+ *
+ * The LTE and Wi-Fi models share the board; the LTE model adds the PA
+ * thermistor next to the cellular power amplifier.
+ */
+
+#include "msm8998-sec-gts4l-common.dtsi"
+
+&soc {
+	sec_thermistor_2: sec_thermistor@2 {
+		compatible = "samsung,sec-pa-thermistor";
+		qcom,therm-vadc = <&pm8998_vadc>;
+		status = "okay";
+		adc_channel = <0x4f>;
+		adc_array = <0x472 0x527 0x5f2 0x6fa 0x832 0x9a3 0xb4f 0xd3a 0xf4f 0x120a
+			     0x14e1 0x17fe 0x1b7a 0x1f25 0x22dd 0x26a7 0x2a49 0x2dda 0x311a
+			     0x33e8 0x3668 0x388e 0x3a3f>;
+		temp_array = <900 850 800 750 700 650 600 550 500 450 400 350 300 250
+			      200 150 100 50 0 (-50) (-100) (-150) (-200)>;
+	};
+};
