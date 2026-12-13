@@ -1,0 +1,2 @@
+obj-$(CONFIG_USB_NOTIFY_LAYER)			+= notify/
+obj-$(CONFIG_USB_TYPEC_MANAGER_NOTIFIER)	+= manager/

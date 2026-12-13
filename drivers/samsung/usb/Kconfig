@@ -1,0 +1,3 @@
+source "drivers/samsung/usb/notify/Kconfig"
+
+source "drivers/samsung/usb/manager/Kconfig"

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-2.0
+menu "Samsung Device Drivers"
+
+config DRV_SAMSUNG
+	bool "samsung device dedicated drivers option"
+	default y
+	help
+	  This is driver option for samsung sec_class
+	  Say y here to enable samsung classes for drivers
+	  Provide option of enabling sec class
+	  Supports sec drivers key, touch, sec_debug etc
+
+source "drivers/samsung/adsp_factory/Kconfig"
+
+source "drivers/samsung/battery_v2/Kconfig"
+
+source "drivers/samsung/ccic/Kconfig"
+
+source "drivers/samsung/debug/Kconfig"
+
+source "drivers/samsung/fpga/Kconfig"
+
+source "drivers/samsung/gud/Kconfig"
+
+source "drivers/samsung/input/Kconfig"
+
+source "drivers/samsung/mfd/Kconfig"
+
+source "drivers/samsung/misc/Kconfig"
+
+source "drivers/samsung/motor/Kconfig"
+
+source "drivers/samsung/muic/Kconfig"
+
+source "drivers/samsung/redriver/Kconfig"
+
+source "drivers/samsung/sec_notifier/Kconfig"
+
+source "drivers/samsung/sensors/Kconfig"
+
+source "drivers/samsung/usb/Kconfig"
+
+comment "End Of Samsung Device Drivers"
+
+endmenu
