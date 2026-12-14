@@ -46,4 +46,6 @@ config SEC_SPLASH_EARLYCON
 	  survive a reset. Boot with
 	    earlycon=splashfb,0x9d600000 keep_bootcon ignore_loglevel
 	  (add ,24 for a 24 bpp framebuffer, x2 for double-size text).
-	  Bring-up only; say N for normal builds.
+	  With msm8998-sec-gts4l-simplefb-debug.dtsi (splash region no-map)
+	  it becomes full screen from early_initcall and runs for the whole
+	  boot. Bring-up only; say N for normal builds.
