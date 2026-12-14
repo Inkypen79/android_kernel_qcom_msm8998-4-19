@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Galaxy Tab S4: bring-up debug console on the bootloader's framebuffer.
+ *
+ * Not for normal builds. To use it, uncomment the #include at the end of
+ * msm8998-sec-gts4llte.dtsi and merge arch/arm64/configs/gts4l_debug.config.
+ * Add to the boot image command line:
+ *
+ *   console=tty0 fbcon=font:SUN12x22 clk_ignore_unused ignore_loglevel
+ *
+ * The bootloader leaves the panel on, scanning out the splash buffer at
+ * 0x9d600000 (2560x1600, split DSI, 1280 px per half). simple-framebuffer
+ * reuses it; MDSS is disabled so nothing reprograms or tears down the
+ * display. The MMSS SMMU keeps the bootloader's mappings (qcom,skip-init).
+ *
+ * Kept alive by simplefb itself: the *-supply properties below are enabled
+ * and held, so the GDSCs and panel rail survive the late regulator cleanup.
+ * Clocks: clk_ignore_unused.
+ *
+ * If the picture is garbled or the colours are wrong, try
+ * format = "r8g8b8" with stride = <(2560 * 3)>, or "a8b8g8r8".
+ */
+
+&{/chosen} {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	ranges;
+
+	framebuffer@9d600000 {
+		compatible = "simple-framebuffer";
+		reg = <0x0 0x9d600000 0x0 (2560 * 1600 * 4)>;
+		width = <2560>;
+		height = <1600>;
+		stride = <(2560 * 4)>;
+		format = "a8r8g8b8";
+
+		mdss-supply = <&gdsc_mdss>;
+		smmu-supply = <&gdsc_bimc_smmu>;
+		panel-supply = <&sec_octa_vdd>;
+	};
+};
+
+/* arm64 can't ioremap RAM that is in the linear map */
+&{/reserved-memory/splash_region@9d600000} {
+	no-map;
+};
+
+&mdss_mdp {
+	status = "disabled";
+};
+
+&mdss_dsi {
+	status = "disabled";
+};
+
+&mdss_dp_ctrl {
+	status = "disabled";
+};

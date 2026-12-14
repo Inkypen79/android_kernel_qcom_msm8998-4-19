@@ -7,3 +7,21 @@ config SEC_DEBUG_PWDT
 	  To check Platform Watchdog thread status
 endif
 
+config SEC_LOG_BUF
+	bool "Samsung sec_log RAM log buffer"
+	depends on PRINTK
+	help
+	  Copy kernel log messages, as a console, into the RAM buffer the
+	  Samsung bootloader passes as sec_log=<size>@<addr>, using the same
+	  layout as the gts4l 4.4 kernel. After a crash or reset the
+	  bootloader saves it to the debug partition, so a 4.4 kernel (e.g.
+	  recovery) can show this kernel's log in /proc/reset_klog or
+	  /proc/last_kmsg. Independent of SEC_DEBUG.
+
+	  Only messages that reach consoles are copied: add ignore_loglevel
+	  to the command line if it has quiet or a low loglevel.
+
+config SEC_LOG_LAST_KMSG
+	bool "Provide the previous boot's sec_log as /proc/last_kmsg"
+	depends on SEC_LOG_BUF
+	default y

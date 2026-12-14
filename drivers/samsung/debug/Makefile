@@ -7,3 +7,4 @@ obj-$(CONFIG_SEC_DEBUG_SUMMARY) += sec_debug_summary.o
 
 # Samsung sec NAD Feature
 obj-$(CONFIG_SEC_NAD)		+= sec_nad.o
+obj-$(CONFIG_SEC_LOG_BUF)	+= sec_log_buf.o

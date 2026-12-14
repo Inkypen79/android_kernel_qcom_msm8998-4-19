@@ -20,3 +20,6 @@
 			      200 150 100 50 0 (-50) (-100) (-150) (-200)>;
 	};
 };
+
+/* Bring-up only: console on the bootloader framebuffer (see the file) */
+/* #include "msm8998-sec-gts4l-simplefb-debug.dtsi" */
