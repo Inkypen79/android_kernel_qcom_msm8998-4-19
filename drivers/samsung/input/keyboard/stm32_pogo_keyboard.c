@@ -27,9 +27,7 @@
 extern struct class *sec_class;
 #endif
 
-extern void fpga_rstn_control(void);
-extern void fpga_rstn_high(void);
-extern bool is_fw_dl_completed(void);
+#include <linux/iris_fpga.h>	/* fpga_rstn_*(), is_fw_dl_completed() */
 
 #define STM32_FOTA_BIN_PATH		"/data/data/com.sec.android.app.applinker/files"
 #define STM32_FW_SIZE			(100 * 1024)

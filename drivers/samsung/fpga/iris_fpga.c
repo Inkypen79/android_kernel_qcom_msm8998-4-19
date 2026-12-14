@@ -53,9 +53,15 @@ struct ice40_iris_data {
 	struct ice40_iris_platform_data *pdata;
 };
 
-#ifdef CONFIG_CAMERA_IRIS
+/*
+ * The iCE40 is shared: besides the iris IR LED it drives the POGO keyboard
+ * MCU's reset line and LDO, so stm32_pogo_keyboard calls the fpga_rstn_*()
+ * helpers below. Those need g_pdata whether or not iris camera support is
+ * built.
+ */
 static struct ice40_iris_platform_data *g_pdata;
-static struct ice40_iris_data *g_data;
+static struct ice40_iris_data *g_data __maybe_unused;
+#ifdef CONFIG_CAMERA_IRIS
 extern struct class *camera_class;
 struct device *tz_led_dev;
 #endif
@@ -82,8 +88,12 @@ static void fpga_enable(struct ice40_iris_platform_data *pdata, int enable_rst_n
 }
 
 
-extern void fpga_rstn_control(void)
+void fpga_rstn_control(void)
 {
+	/* may be called by the POGO driver before the FPGA has probed */
+	if (!g_pdata)
+		return;
+
 	pr_info("%s: high->low->high\n", __func__);
 
 	gpio_set_value(g_pdata->rst_n, GPIO_LEVEL_HIGH);
@@ -91,19 +101,25 @@ extern void fpga_rstn_control(void)
 	mdelay(1);
 	gpio_set_value(g_pdata->rst_n, GPIO_LEVEL_HIGH);
 }
+EXPORT_SYMBOL(fpga_rstn_control);
 
-extern void fpga_rstn_high(void)
+void fpga_rstn_high(void)
 {
+	if (!g_pdata)
+		return;
+
 	gpio_set_value(g_pdata->rst_n, GPIO_LEVEL_HIGH);
 }
+EXPORT_SYMBOL(fpga_rstn_high);
 
-extern bool is_fw_dl_completed(void)
+bool is_fw_dl_completed(void)
 {
-	int cdone = 0;
-	cdone = gpio_get_value(g_pdata->cdone);
+	if (!g_pdata)
+		return false;
 
-	return cdone ? true : false;
+	return gpio_get_value(g_pdata->cdone) ? true : false;
 }
+EXPORT_SYMBOL(is_fw_dl_completed);
 
 #ifdef CONFIG_OF
 static int ice40_iris_parse_dt(struct device *dev,
@@ -823,9 +839,7 @@ static int ice40_iris_probe(struct i2c_client *client,
 	} else {
 		pdata = client->dev.platform_data;
 	}
-#ifdef CONFIG_CAMERA_IRIS
 	g_pdata = pdata;
-#endif
 	data = kzalloc(sizeof(*data), GFP_KERNEL);
 	if (NULL == data) {
 		pr_err("Failed to data allocate %s\n", __func__);
@@ -837,9 +851,7 @@ static int ice40_iris_probe(struct i2c_client *client,
 	data->client = client;
 	data->pdata = pdata;
 	mutex_init(&data->mutex);
-#ifdef CONFIG_CAMERA_IRIS
-		g_data = data;
-#endif
+	g_data = data;
 	data->fw_pinctrl = devm_pinctrl_get(&client->dev);
 	if (IS_ERR(data->fw_pinctrl)) {
 		if (PTR_ERR(data->fw_pinctrl) == -EPROBE_DEFER) {

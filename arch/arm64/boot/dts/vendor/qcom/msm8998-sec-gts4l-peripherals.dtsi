@@ -701,8 +701,11 @@
 		i2c-gpio,delay-us = <0x2>;
 		#address-cells = <0x1>;
 		#size-cells = <0x0>;
+		/*
+		 * iCE40 FPGA: iris IR LED, and the POGO keyboard MCU's reset and
+		 * LDO. Its image is built in (CONFIG_EXTRA_FIRMWARE).
+		 */
 		ice40_iris@6C {
-			status = "disabled";
 			compatible = "ice40_iris";
 			reg = <0x6c>;
 			pinctrl-names = "ice40_iris_fw_ready", "ice40_pogo_ldo_en", "ice40_disable_miso";

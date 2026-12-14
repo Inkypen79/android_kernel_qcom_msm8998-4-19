@@ -14,5 +14,8 @@ config SEC_ICE40XX_IRIS
 	help
 	  This is a driver for IRIS LEd driver based on Lattice chip.
 	  Lattice FPGA can support IRIS LED.
+	  On the Galaxy Tab S4 the same FPGA also drives the POGO keyboard
+	  MCU's reset and LDO, so KEYBOARD_STM32_POGO needs it. The IR LED
+	  controls are only built with CAMERA_IRIS.
 	  To compile this driver as a module, choose M here.
 	  If unsure, say N.

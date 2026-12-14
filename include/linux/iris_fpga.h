@@ -42,5 +42,10 @@ struct ice40_iris_platform_data {
 #define GPIO_LEVEL_HIGH		1
 #define GPIO_LEVEL_LOW		0
 
+/* iCE40 reset/status helpers, also used by the POGO keyboard driver */
+void fpga_rstn_control(void);
+void fpga_rstn_high(void);
+bool is_fw_dl_completed(void);
+
 extern struct class *sec_class;
 #endif /* _ICE40_IRIS_H_ */
