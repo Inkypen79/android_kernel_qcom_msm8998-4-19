@@ -21,6 +21,10 @@ config SEC_LOG_BUF
 	  Only messages that reach consoles are copied: add ignore_loglevel
 	  to the command line if it has quiet or a low loglevel.
 
+	  To also capture a hang before core_initcall_sync, add
+	  earlycon=seclog,<sec_log address> (e.g. earlycon=seclog,0x85200000);
+	  needs SERIAL_EARLYCON.
+
 config SEC_LOG_LAST_KMSG
 	bool "Provide the previous boot's sec_log as /proc/last_kmsg"
 	depends on SEC_LOG_BUF

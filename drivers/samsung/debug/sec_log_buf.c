@@ -25,13 +25,23 @@
  * The region is mapped uncached so that nothing is left in the CPU caches
  * when the board resets, and it must be a no-map reservation (arm64 can't
  * ioremap RAM in the linear map); on this board that's sec_debug_region.
+ *
+ * The console is registered at core_initcall_sync. To also capture a hang
+ * before that, boot with earlycon=seclog,<phys> (the sec_log address, e.g.
+ * earlycon=seclog,0x85200000): an early console then writes into the first
+ * 256 KiB of the same buffer from setup_arch() on, linearly (no wrap, so
+ * readers using the full ring size see a normal log). The main console
+ * continues from the same index; the boot console is dropped on handover.
  */
 #define pr_fmt(fmt) "sec_log_buf: " fmt
 
 #include <linux/console.h>
+#include <linux/serial_core.h>
+#include <asm/early_ioremap.h>
 #include <linux/init.h>
 #include <linux/io.h>
 #include <linux/kernel.h>
+#include <linux/mm.h>
 #include <linux/proc_fs.h>
 #include <linux/sizes.h>
 #include <linux/spinlock.h>
@@ -53,6 +63,76 @@ static size_t sec_log_size __initdata;
 static struct sec_log_buf __iomem *s_log_buf;
 static u32 sec_log_buf_size __read_mostly;
 static DEFINE_RAW_SPINLOCK(sec_log_lock);
+
+#ifdef CONFIG_SERIAL_EARLYCON
+static struct sec_log_buf __iomem *early_buf;
+static unsigned long early_map_size;
+static u32 early_buf_size;
+static bool early_used;
+static bool main_live;		/* protected by sec_log_lock */
+
+static void sec_log_early_write(struct console *con, const char *s,
+				unsigned int count)
+{
+	unsigned long flags;
+	u32 idx, i;
+
+	raw_spin_lock_irqsave(&sec_log_lock, flags);
+	if (main_live)
+		goto out;
+	idx = readl_relaxed(&early_buf->idx);
+	/* linear only: stop at the end of the early mapping */
+	for (i = 0; i < count && idx < early_buf_size; i++)
+		writeb_relaxed(s[i], &early_buf->buf[idx++]);
+	writel_relaxed(idx, &early_buf->idx);
+out:
+	raw_spin_unlock_irqrestore(&sec_log_lock, flags);
+}
+
+static int __init sec_log_early_setup(struct earlycon_device *dev,
+				      const char *opt)
+{
+	phys_addr_t pa = dev->port.mapbase;
+
+	if (!pa)
+		return -ENODEV;
+
+	/* early_ioremap() maps at most 256 KiB, page offset included */
+	early_map_size = SZ_256K - offset_in_page(pa);
+	early_buf = early_ioremap(pa, early_map_size);
+	if (!early_buf)
+		return -ENOMEM;
+	early_buf_size = early_map_size - offsetof(struct sec_log_buf, buf);
+
+	/* new log for this boot (the previous one is lost) */
+	writel_relaxed(0, &early_buf->idx);
+	writel_relaxed(SEC_LOG_MAGIC, &early_buf->magic);
+	early_used = true;
+
+	dev->con->write = sec_log_early_write;
+	return 0;
+}
+EARLYCON_DECLARE(seclog, sec_log_early_setup);
+
+/* hand over from the early console: called with the full buffer mapped */
+static bool __init sec_log_early_handover(void)
+{
+	unsigned long flags;
+
+	if (!early_used)
+		return false;
+
+	raw_spin_lock_irqsave(&sec_log_lock, flags);
+	main_live = true;
+	raw_spin_unlock_irqrestore(&sec_log_lock, flags);
+
+	early_iounmap(early_buf, early_map_size);
+	early_buf = NULL;
+	return true;
+}
+#else
+static inline bool sec_log_early_handover(void) { return false; }
+#endif
 
 unsigned int get_sec_log_idx(void)
 {
@@ -175,7 +255,9 @@ static int __init sec_log_buf_init(void)
 	}
 	sec_log_buf_size = sec_log_size - offsetof(struct sec_log_buf, buf);
 
-	if (readl_relaxed(&s_log_buf->magic) != SEC_LOG_MAGIC) {
+	if (sec_log_early_handover()) {
+		/* the early console started this boot's log; continue it */
+	} else if (readl_relaxed(&s_log_buf->magic) != SEC_LOG_MAGIC) {
 		writel_relaxed(0, &s_log_buf->idx);
 		writel_relaxed(SEC_LOG_MAGIC, &s_log_buf->magic);
 	} else {
