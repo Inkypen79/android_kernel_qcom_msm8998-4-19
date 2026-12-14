@@ -34,3 +34,16 @@ config SEC_LOG_LAST_KMSG
 	bool "Provide the previous boot's sec_log as /proc/last_kmsg"
 	depends on SEC_LOG_BUF
 	default y
+
+config SEC_SPLASH_EARLYCON
+	bool "Early console on the bootloader splash framebuffer (bring-up)"
+	depends on SERIAL_EARLYCON
+	select FONT_SUPPORT
+	select FONT_8x16
+	help
+	  Draws the kernel log onto the splash framebuffer the bootloader
+	  leaves on screen, from the very start of boot. Needs no RAM to
+	  survive a reset. Boot with
+	    earlycon=splashfb,0x9d600000 keep_bootcon ignore_loglevel
+	  (add ,24 for a 24 bpp framebuffer, x2 for double-size text).
+	  Bring-up only; say N for normal builds.
