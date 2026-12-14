@@ -32,6 +32,15 @@
  * 256 KiB of the same buffer from setup_arch() on, linearly (no wrap, so
  * readers using the full ring size see a normal log). The main console
  * continues from the same index; the boot console is dropped on handover.
+ *
+ * The bootloader only saves the buffer to reset_klog after an abnormal
+ * reset (not after a manual key reset), and it writes its own log into
+ * the region on every boot. For hangs, earlycon=ramoops,<console zone>
+ * (0x84f40000 on gts4l) instead writes the early log into the pstore
+ * ramoops console zone in persistent_ram format, so the next kernel (a 4.4
+ * recovery) shows it as /sys/fs/pstore/console-ramoops after any reset
+ * that keeps RAM, without the bootloader's help. Once this kernel's
+ * ramoops driver probes it takes the zone over (pstore console).
  */
 #define pr_fmt(fmt) "sec_log_buf: " fmt
 
@@ -114,6 +123,93 @@ static int __init sec_log_early_setup(struct earlycon_device *dev,
 }
 EARLYCON_DECLARE(seclog, sec_log_early_setup);
 
+/*
+ * earlycon=ramoops,<phys>: early log in the ramoops console zone.
+ * Layout (fs/pstore/ram_core.c, same in 4.4 and 4.19): u32 sig
+ * (PERSISTENT_RAM_SIG ^ 0 for the console zone), u32 start, u32 size,
+ * then a ring of (zone size - 12) bytes; no ECC on this board.
+ * gts4l: ramoops@84f00000, 1 MiB, record/console/ftrace/pmsg 256 KiB each,
+ * zones dump|console|ftrace|pmsg -> console zone at 0x84f40000, 256 KiB.
+ */
+#define PERSISTENT_RAM_SIG	0x43474244	/* "DBGC" */
+
+struct prz_buf {
+	u32 sig;
+	u32 start;
+	u32 size;
+	u8 data[];
+};
+
+static struct prz_buf __iomem *early_prz;
+static unsigned long early_prz_map_size;
+static u32 early_prz_size;
+static bool early_stop;		/* protected by sec_log_lock */
+
+static void sec_log_ramoops_write(struct console *con, const char *s,
+				  unsigned int count)
+{
+	unsigned long flags;
+	u32 start, size, i;
+
+	raw_spin_lock_irqsave(&sec_log_lock, flags);
+	if (early_stop)
+		goto out;
+	start = readl_relaxed(&early_prz->start);
+	size = readl_relaxed(&early_prz->size);
+	for (i = 0; i < count; i++) {
+		writeb_relaxed(s[i], &early_prz->data[start]);
+		if (++start == early_prz_size)
+			start = 0;
+	}
+	size = min(size + count, early_prz_size);
+	writel_relaxed(start, &early_prz->start);
+	writel_relaxed(size, &early_prz->size);
+out:
+	raw_spin_unlock_irqrestore(&sec_log_lock, flags);
+}
+
+static int __init sec_log_ramoops_setup(struct earlycon_device *dev,
+					const char *opt)
+{
+	phys_addr_t pa = dev->port.mapbase;
+
+	if (!pa)
+		return -ENODEV;
+
+	early_prz_map_size = SZ_256K - offset_in_page(pa);
+	early_prz = early_ioremap(pa, early_prz_map_size);
+	if (!early_prz)
+		return -ENOMEM;
+	early_prz_size = early_prz_map_size - offsetof(struct prz_buf, data);
+
+	writel_relaxed(0, &early_prz->start);
+	writel_relaxed(0, &early_prz->size);
+	writel_relaxed(PERSISTENT_RAM_SIG, &early_prz->sig);
+
+	dev->con->write = sec_log_ramoops_write;
+	return 0;
+}
+EARLYCON_DECLARE(ramoops, sec_log_ramoops_setup);
+
+/*
+ * Stop the ramoops early console before this kernel's ramoops driver takes
+ * the zone over, whether or not the sec_log console is registered.
+ */
+static void __init sec_log_ramoops_stop(void)
+{
+	unsigned long flags;
+
+	if (!early_prz)
+		return;
+
+	raw_spin_lock_irqsave(&sec_log_lock, flags);
+	early_stop = true;
+	raw_spin_unlock_irqrestore(&sec_log_lock, flags);
+
+	early_iounmap(early_prz, early_prz_map_size);
+	early_prz = NULL;
+}
+
 /* hand over from the early console: called with the full buffer mapped */
 static bool __init sec_log_early_handover(void)
 {
@@ -132,6 +228,7 @@ static bool __init sec_log_early_handover(void)
 }
 #else
 static inline bool sec_log_early_handover(void) { return false; }
+static inline void sec_log_ramoops_stop(void) { }
 #endif
 
 unsigned int get_sec_log_idx(void)
@@ -242,6 +339,8 @@ static inline void sec_last_kmsg_save(void) { }
 
 static int __init sec_log_buf_init(void)
 {
+	sec_log_ramoops_stop();
+
 	if (!sec_log_paddr) {
 		pr_info("no sec_log= from the bootloader\n");
 		return 0;

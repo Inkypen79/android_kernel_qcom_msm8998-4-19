@@ -25,6 +25,11 @@ config SEC_LOG_BUF
 	  earlycon=seclog,<sec_log address> (e.g. earlycon=seclog,0x85200000);
 	  needs SERIAL_EARLYCON.
 
+	  The bootloader only saves that buffer after an abnormal reset. For
+	  a hang, earlycon=ramoops,0x84f40000 writes the early log into the
+	  pstore ramoops console zone instead; a 4.4 recovery then shows it in
+	  /sys/fs/pstore/console-ramoops after any reset that keeps RAM.
+
 config SEC_LOG_LAST_KMSG
 	bool "Provide the previous boot's sec_log as /proc/last_kmsg"
 	depends on SEC_LOG_BUF
