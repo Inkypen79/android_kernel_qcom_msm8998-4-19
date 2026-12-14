@@ -132,6 +132,24 @@
 	};
 
 	/*
+	 * Secure camera carve-outs owned by TrustZone (from Samsung's 4.4 DT).
+	 * Linux must never touch them: an access is a secure fault that
+	 * hangs or resets the board without any log. They sit just below
+	 * 4 GiB, where low-memory allocations (swiotlb, DMA32) land first.
+	 */
+	sec_secure_camera_scratch_mem: secure_camera_scratch_region@fd600000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0xfd600000 0x0 0x200000>;
+	};
+
+	sec_secure_camera_mem: secure_camera_region@fd800000 {
+		compatible = "removed-dma-pool";
+		no-map;
+		reg = <0x0 0xfd800000 0x0 0x2800000>;
+	};
+
+	/*
 	 * The bootloader splash for 2560x1600 needs ~16 MB; trim the region
 	 * so it ends where Samsung's TIMA region starts.
 	 */
