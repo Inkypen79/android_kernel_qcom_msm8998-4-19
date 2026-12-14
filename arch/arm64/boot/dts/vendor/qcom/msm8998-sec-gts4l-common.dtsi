@@ -667,3 +667,33 @@
 &pcie0 {
 	status = "disabled";
 };
+
+/*
+ * QSEE: match Samsung's firmware. The secure-app region (where TZ loads
+ * trusted apps such as keymaster) is 0x86d00000/52 MiB on this device,
+ * not CAF's 0x86600000/34 MiB, and Samsung's DT has no reentrancy mode,
+ * which this TZ may not support.
+ */
+&qcom_seecom {
+	reg = <0x86d00000 0x3400000>;
+	/delete-property/ qcom,qsee-reentrancy-support;
+};
+
+&soc {
+	/* Trustonic Kinibi (drivers/samsung/gud, TRUSTONIC_TEE): /dev/mobicore */
+	mcd {
+		compatible = "qcom,mcd";
+		qcom,ce-hw-instance = <0>;
+		qcom,ce-device = <0>;
+		/* the driver requests it with IRQF_TRIGGER_RISING */
+		interrupts = <GIC_SPI 472 IRQ_TYPE_EDGE_RISING>;
+		interrupt-names = "mcd_irq";
+		clock-names = "core_clk_src", "core_clk",
+			      "iface_clk", "bus_clk";
+		clocks = <&clock_rpmcc RPM_SMD_CE1_CLK>,
+			 <&clock_rpmcc QSEECOM_CE1_CLK>,
+			 <&clock_rpmcc QSEECOM_CE1_CLK>,
+			 <&clock_rpmcc QSEECOM_CE1_CLK>;
+		qcom,ce-opp-freq = <171430000>;
+	};
+};
