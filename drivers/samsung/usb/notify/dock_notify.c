@@ -18,7 +18,7 @@
 #include <linux/notifier.h>
 #include <linux/version.h>
 #include <linux/usb_notify.h>
-#include "../core/hub.h"
+#include "../../../usb/core/hub.h"
 
 #define SMARTDOCK_INDEX	1
 #define MMDOCK_INDEX	2

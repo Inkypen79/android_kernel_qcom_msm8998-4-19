@@ -75,9 +75,8 @@ static inline int smc_fastcall(void *fc_generic, size_t size)
 		kfree(scm_buf);
 		return ret;
 	}
-	return scm_call(SCM_SVC_MOBICORE, SCM_CMD_MOBICORE,
-			fc_generic, size,
-			fc_generic, size);
+	/* 4.19 has no legacy (pre-ARMv8) SCM interface; MSM8998 never uses it */
+	return -EOPNOTSUPP;
 }
 
 /* Should be defined for all TZBSPv4 platform common flag */

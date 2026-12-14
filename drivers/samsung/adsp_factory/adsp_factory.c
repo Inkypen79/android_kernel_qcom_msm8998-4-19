@@ -249,8 +249,11 @@ void stop_raw_data_worker(struct work_struct *work)
 	}
 }
 
-static void factory_adsp_command_timer(unsigned long value)
+static void factory_adsp_command_timer(struct timer_list *t)
 {
+	/* the timer's index in command_timer[] is the sensor type */
+	long value = t - data->command_timer;
+
 	pr_info("[FACTORY] %s: value=%ld\n", __func__, value);
 	data->stop_raw_data_flag |= (1 << value);
 	schedule_work(&data->timer_stop_data_work);
@@ -454,7 +457,7 @@ static void factory_receive_skb(struct sk_buff *skb)
 		err = process_received_msg(skb, nlh);
 		/* if err or if this message says it wants a response */
 		if (err || (nlh->nlmsg_flags & NLM_F_ACK))
-			netlink_ack(skb, nlh, err);
+			netlink_ack(skb, nlh, err, NULL);
 		nlh = NLMSG_NEXT(nlh, len);
 	}
 }
@@ -477,6 +480,8 @@ static int __init factory_adsp_init(void)
 
 	pr_info("[FACTORY] %s\n", __func__);
 	data = kzalloc(sizeof(*data), GFP_KERNEL);
+	if (!data)
+		return -ENOMEM;
 	data->adsp_skt = netlink_kernel_create(&init_net,
 		NETLINK_ADSP_FAC, &netlink_cfg);
 
@@ -489,8 +494,8 @@ static int __init factory_adsp_init(void)
 
 	INIT_WORK(&data->timer_stop_data_work, stop_raw_data_worker);
 	for (i = 0; i < ADSP_FACTORY_SENSOR_MAX; i++) {
-		setup_timer(&data->command_timer[i],
-			factory_adsp_command_timer, (unsigned long)i);
+		timer_setup(&data->command_timer[i],
+			factory_adsp_command_timer, 0);
 		add_timer(&data->command_timer[i]);
 		mutex_init(&data->raw_stream_lock[i]);
 		data->sysfs_created[i] = false;

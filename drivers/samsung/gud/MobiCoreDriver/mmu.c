@@ -90,7 +90,8 @@ static inline long gup_local(struct mm_struct *mm, uintptr_t start,
 {
 	unsigned int flags = 0;
 
-	flags |= (write) ? FOLL_WRITE|FOLL_CMA : FOLL_CMA;
+	if (write)
+		flags |= FOLL_WRITE;
 
 	return get_user_pages_remote(NULL, mm, start, nr_pages, write, 0, pages,
 				     NULL);
@@ -102,7 +103,8 @@ static inline long gup_local(struct mm_struct *mm, uintptr_t start,
 {
 	unsigned int flags = 0;
 
-	flags |= (write) ? FOLL_WRITE|FOLL_CMA : FOLL_CMA;
+	if (write)
+		flags |= FOLL_WRITE;
 
 	return get_user_pages_remote(NULL, mm, start, nr_pages, flags, pages,
 				     NULL);
@@ -114,7 +116,8 @@ static inline long gup_local(struct mm_struct *mm, uintptr_t start,
 {
 	unsigned int flags = 0;
 
-	flags |= (write) ? FOLL_WRITE|FOLL_CMA : FOLL_CMA;
+	if (write)
+		flags |= FOLL_WRITE;
 
 	return get_user_pages_remote(NULL, mm, start, nr_pages, flags, pages,
 				     NULL, NULL);
@@ -520,7 +523,7 @@ struct tee_mmu *tee_mmu_create(struct mm_struct *mm,
 			long gup_ret;
 
 			/* Buffer was allocated in user space */
-			down_read(&mm->mmap_sem);
+			mmap_read_lock(mm);
 			gup_ret = gup_local_repeat(mm, (uintptr_t)reader,
 						   pages_nr, 1, pages);
 			if ((gup_ret == -EFAULT) && !write) {
@@ -528,7 +531,7 @@ struct tee_mmu *tee_mmu_create(struct mm_struct *mm,
 							   (uintptr_t)reader,
 							   pages_nr, 0, pages);
 			}
-			up_read(&mm->mmap_sem);
+			mmap_read_unlock(mm);
 			if (gup_ret < 0) {
 				ret = gup_ret;
 				mc_dev_err("failed to get user pages @%p: %d",
@@ -540,7 +543,7 @@ struct tee_mmu *tee_mmu_create(struct mm_struct *mm,
 			if (gup_ret != pages_nr) {
 				mc_dev_err("failed to get user pages: %ld",
 					   gup_ret);
-				release_pages(pages, gup_ret, 0);
+				release_pages(pages, gup_ret);
 				ret = -EINVAL;
 				goto end;
 			}

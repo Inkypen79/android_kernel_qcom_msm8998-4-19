@@ -9,6 +9,7 @@
 #include "msm8998-v2.1.dtsi"
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/clock/qcom,rpmcc.h>
+#include <dt-bindings/iio/qcom,spmi-vadc.h>
 #include "msm8998-sec-gts4l-pinctrl.dtsi"
 #include "msm8998-sec-gts4l-display.dtsi"
 #include "msm8998-sec-gts4l-peripherals.dtsi"
@@ -304,6 +305,60 @@
 	qcom,hpd-gpio = <&tlmm 80 0>;
 };
 
+/*
+ * PM8998 ADC thermistor channels used by the Samsung battery driver
+ * (sec_adc). Settings follow Samsung's qpnp-vadc-hc configuration so that
+ * raw codes match the thermistor tables in the battery node.
+ */
+&pm8998_vadc {
+	chg_therm@50 {
+		reg = <ADC_AMUX_THM4_PU2>;
+		label = "chg_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,decimation = <1024>;
+		qcom,pre-scaling = <1 1>;
+	};
+
+	slave_therm@53 {
+		reg = <ADC_GPIO2_PU2>;
+		label = "slave_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,decimation = <1024>;
+		qcom,pre-scaling = <1 1>;
+	};
+
+	bat_therm@54 {
+		reg = <ADC_GPIO3_PU2>;
+		label = "bat_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,decimation = <1024>;
+		qcom,pre-scaling = <1 1>;
+	};
+
+	blanket_therm@55 {
+		reg = <ADC_GPIO4_PU2>;
+		label = "blanket_therm";
+		qcom,ratiometric;
+		qcom,hw-settle-time = <200>;
+		qcom,decimation = <1024>;
+		qcom,pre-scaling = <1 1>;
+	};
+};
+
+&sec_battery {
+	io-channels = <&pm8998_vadc ADC_GPIO3_PU2>,
+		      <&pm8998_vadc ADC_AMUX_THM4_PU2>,
+		      <&pm8998_vadc ADC_GPIO4_PU2>,
+		      <&pm8998_vadc ADC_GPIO2_PU2>;
+	io-channel-names = "adc-temp",
+			   "adc-chg-temp",
+			   "adc-blkt-temp",
+			   "adc-slave-chg-temp";
+};
+
 /* Debug console: BLSP2 UART2 on GPIO 4/5 */
 &uartblsp2dm1 {
 	status = "okay";
@@ -358,13 +413,16 @@
 };
 
 /*
- * USB: no PMI8998 charger to provide VBUS/ID through extcon. Without extcon
- * dwc3-msm starts in peripheral mode, which is what bring-up needs (adb).
- * Samsung's S2MM005/usb_notify stack will take over role switching once
- * ported. Host mode can be forced through the dwc3-msm "mode" sysfs node.
+ * USB: no PMI8998 charger to provide VBUS/ID through extcon. Samsung's
+ * S2MU004 MUIC / S2MM005 Type-C stack reports VBUS and ID to dwc3-msm through
+ * its usb_notify hooks instead. Until those drivers report, dwc3-msm starts
+ * in peripheral mode (adb); host mode can also be forced through the
+ * dwc3-msm "mode" sysfs node.
  */
 &usb3 {
 	/delete-property/ extcon;
+	/* Samsung: CC direction, read by the dwc3-msm notifier hooks */
+	sec,cc-dir-gpio = <&tlmm 38 0>;
 };
 
 &qusb_phy0 {

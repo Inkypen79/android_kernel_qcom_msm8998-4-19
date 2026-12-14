@@ -19,8 +19,21 @@
 #include <linux/module.h>
 #include <linux/platform_device.h>
 #include <linux/pm.h>
-#include <soc/qcom/smsm.h>
+#include <linux/err.h>
+#include <linux/soc/qcom/smem.h>
 #include "include/sec_smem.h"
+
+/* SMEM item numbers from the 4.4 <soc/qcom/smem.h> enum */
+#define SMEM_ID_VENDOR0		134
+#define SMEM_ID_VENDOR1		135
+
+/* 4.19 qcom_smem_get() returns ERR_PTR() on failure, not NULL */
+static void *sec_smem_get(unsigned int item, size_t *size)
+{
+	void *p = qcom_smem_get(QCOM_SMEM_HOST_ANY, item, size);
+
+	return IS_ERR(p) ? NULL : p;
+}
 #include <linux/notifier.h>
 #include <linux/qcom/sec_debug_partition.h>
 
@@ -94,11 +107,10 @@ static char *lpddr4_manufacture_name[] = {
 
 char* get_ddr_vendor_name(void)
 {
-	unsigned size;
+	size_t size;
 	sec_smem_id_vendor0_v2_t *vendor0 = NULL;
 
-	vendor0 = smem_get_entry(SMEM_ID_VENDOR0, &size,
-					SMEM_APPS, SMEM_ANY_HOST_FLAG);
+	vendor0 = sec_smem_get(SMEM_ID_VENDOR0, &size);
 
 	if (!vendor0 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -117,8 +129,7 @@ uint8_t get_ddr_revision_id_1(void)
 	unsigned int size;
 	sec_smem_id_vendor0_v2_t *vendor0 = NULL;
 
-	vendor0 = smem_get_entry(SMEM_ID_VENDOR0, &size,
-					SMEM_APPS, SMEM_ANY_HOST_FLAG);
+	vendor0 = sec_smem_get(SMEM_ID_VENDOR0, &size);
 
 	if (!vendor0 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -134,8 +145,7 @@ uint8_t get_ddr_revision_id_2(void)
 	unsigned int size;
 	sec_smem_id_vendor0_v2_t *vendor0 = NULL;
 
-	vendor0 = smem_get_entry(SMEM_ID_VENDOR0, &size,
-					SMEM_APPS, SMEM_ANY_HOST_FLAG);
+	vendor0 = sec_smem_get(SMEM_ID_VENDOR0, &size);
 
 	if (!vendor0 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -151,8 +161,7 @@ uint8_t get_ddr_total_density(void)
 	unsigned int size;
 	sec_smem_id_vendor0_v2_t *vendor0 = NULL;
 
-	vendor0 = smem_get_entry(SMEM_ID_VENDOR0, &size,
-					SMEM_APPS, SMEM_ANY_HOST_FLAG);
+	vendor0 = sec_smem_get(SMEM_ID_VENDOR0, &size);
 
 	if (!vendor0 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -168,8 +177,7 @@ uint32_t get_ddr_DSF_version(void)
 	unsigned int size;
 	sec_smem_id_vendor1_v4_t *vendor1 = NULL;
 
-	vendor1 = smem_get_entry(SMEM_ID_VENDOR1, &size,
-					0, SMEM_ANY_HOST_FLAG);
+	vendor1 = sec_smem_get(SMEM_ID_VENDOR1, &size);
 
 	if (!vendor1 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -185,8 +193,7 @@ uint16_t get_ddr_wr_eyeRect(uint32_t ch, uint32_t cs, uint32_t dq)
 	unsigned int size;
 	sec_smem_id_vendor1_v4_t *vendor1 = NULL;
 
-	vendor1 = smem_get_entry(SMEM_ID_VENDOR1, &size,
-					0, SMEM_ANY_HOST_FLAG);
+	vendor1 = sec_smem_get(SMEM_ID_VENDOR1, &size);
 
 	if (!vendor1 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -202,8 +209,7 @@ uint8_t get_ddr_wr_eyeVref(uint32_t ch, uint32_t cs, uint32_t dq)
 	unsigned int size;
 	sec_smem_id_vendor1_v4_t *vendor1 = NULL;
 
-	vendor1 = smem_get_entry(SMEM_ID_VENDOR1, &size,
-					0, SMEM_ANY_HOST_FLAG);
+	vendor1 = sec_smem_get(SMEM_ID_VENDOR1, &size);
 
 	if (!vendor1 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -219,8 +225,7 @@ uint8_t get_ddr_wr_eyeHeight(uint32_t ch, uint32_t cs, uint32_t dq)
 	unsigned int size;
 	sec_smem_id_vendor1_v4_t *vendor1 = NULL;
 
-	vendor1 = smem_get_entry(SMEM_ID_VENDOR1, &size,
-					0, SMEM_ANY_HOST_FLAG);
+	vendor1 = sec_smem_get(SMEM_ID_VENDOR1, &size);
 
 	if (!vendor1 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -236,8 +241,7 @@ uint8_t get_ddr_wr_eyeWidth(uint32_t ch, uint32_t cs, uint32_t dq)
 	unsigned int size;
 	sec_smem_id_vendor1_v4_t *vendor1 = NULL;
 
-	vendor1 = smem_get_entry(SMEM_ID_VENDOR1, &size,
-					0, SMEM_ANY_HOST_FLAG);
+	vendor1 = sec_smem_get(SMEM_ID_VENDOR1, &size);
 
 	if (!vendor1 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -250,10 +254,9 @@ EXPORT_SYMBOL(get_ddr_wr_eyeWidth);
 
 uint8_t get_ddr_rcw_tDQSCK(uint32_t ch, uint32_t cs, uint32_t dq)
 {
-	unsigned size;
+	size_t size;
 	sec_smem_id_vendor1_v4_t *vendor1 = NULL;
-	vendor1 = smem_get_entry(SMEM_ID_VENDOR1, &size,
-					0, SMEM_ANY_HOST_FLAG);
+	vendor1 = sec_smem_get(SMEM_ID_VENDOR1, &size);
 
 	if (!vendor1 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -266,10 +269,9 @@ EXPORT_SYMBOL(get_ddr_rcw_tDQSCK);
 
 uint8_t get_ddr_wr_coarseCDC(uint32_t ch, uint32_t cs, uint32_t dq)
 {
-	unsigned size;
+	size_t size;
 	sec_smem_id_vendor1_v4_t *vendor1 = NULL;
-	vendor1 = smem_get_entry(SMEM_ID_VENDOR1, &size,
-					0, SMEM_ANY_HOST_FLAG);
+	vendor1 = sec_smem_get(SMEM_ID_VENDOR1, &size);
 
 	if (!vendor1 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -282,10 +284,9 @@ EXPORT_SYMBOL(get_ddr_wr_coarseCDC);
 
 uint8_t get_ddr_wr_fineCDC(uint32_t ch, uint32_t cs, uint32_t dq)
 {
-	unsigned size;
+	size_t size;
 	sec_smem_id_vendor1_v4_t *vendor1 = NULL;
-	vendor1 = smem_get_entry(SMEM_ID_VENDOR1, &size,
-					0, SMEM_ANY_HOST_FLAG);
+	vendor1 = sec_smem_get(SMEM_ID_VENDOR1, &size);
 
 	if (!vendor1 || !size) {
 		pr_err("%s: unable to read smem entry\n", __func__);
@@ -325,8 +326,7 @@ static int sec_smem_probe(struct platform_device *pdev)
 	sec_smem_id_vendor1_v4_t *vendor1 = NULL;
 	unsigned size = 0;
 
-	vendor1 = smem_get_entry(SMEM_ID_VENDOR1, &size,
-					0, SMEM_ANY_HOST_FLAG);
+	vendor1 = sec_smem_get(SMEM_ID_VENDOR1, &size);
 
 	if (!vendor1) {
 		pr_err("%s size(%lu, %u): SMEM_ID_VENDOR1 get entry error\n", __func__,
@@ -377,8 +377,7 @@ static int sec_smem_dbg_part_notifier_callback(
 		case DBG_PART_DRV_INIT_DONE:
 			p_health = ap_health_data_read();
 
-			vendor1 = smem_get_entry(SMEM_ID_VENDOR1, &size,
-					0, SMEM_ANY_HOST_FLAG);
+			vendor1 = sec_smem_get(SMEM_ID_VENDOR1, &size);
 
 			if (!vendor1) {
 				pr_err("%s size(%lu, %u): SMEM_ID_VENDOR1 get entry error\n", __func__,

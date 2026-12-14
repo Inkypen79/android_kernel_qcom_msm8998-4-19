@@ -100,7 +100,12 @@ static struct mdss_panel_intf pan_types[] = {
 	{"hdmi", MDSS_PANEL_INTF_HDMI},
 	{"rgb", MDSS_PANEL_INTF_RGB},
 };
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+/* the Samsung panel drivers read the panel name from here */
+char mdss_mdp_panel[MDSS_MAX_PANEL_LEN];
+#else
 static char mdss_mdp_panel[MDSS_MAX_PANEL_LEN];
+#endif
 
 struct mdss_hw mdss_mdp_hw = {
 	.hw_ndx = MDSS_HW_MDP,

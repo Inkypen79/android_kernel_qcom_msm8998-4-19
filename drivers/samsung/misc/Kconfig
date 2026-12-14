@@ -7,3 +7,12 @@ config ARGOS
 	  to the appropriate CPU and so on
 
 source "drivers/samsung/misc/dev_ril_bridge/Kconfig"
+
+config SEC_PARAM
+	bool "Samsung param partition access"
+	depends on DRV_SAMSUNG
+	help
+	  Reads and writes Samsung's "param" partition
+	  (/dev/block/bootdevice/by-name/param). Used by sec_battery
+	  (wireless charging mode, sales code), the S2MU004 MUIC (AFC
+	  disable) and the FMM lock check.

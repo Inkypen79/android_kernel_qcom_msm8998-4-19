@@ -3247,7 +3247,7 @@ static void fts_reset_work(struct work_struct *work)
 	if (fts_start_device(info) < 0)
 		input_err(true, &info->client->dev, "%s: Failed to start device\n", __func__);
 
-	if (info->input_dev_touch->disabled || info->panel_off) {
+	if (info->panel_off) {
 		u8 data[8] = { 0 };
 		input_err(true, &info->client->dev, "%s: call input_close\n", __func__);
 

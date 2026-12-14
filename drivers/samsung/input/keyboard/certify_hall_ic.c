@@ -22,8 +22,7 @@
 #include <linux/spinlock.h>
 #include <linux/wakelock.h>
 
-extern struct device *sec_key;
-struct device *sec_device_create(void *drvdata, const char *fmt);
+#include <linux/sec_class.h>
 
 struct certify_hall_drvdata {
 	struct input_dev *input;
@@ -154,7 +153,7 @@ static void init_certify_hall_ic_irq(struct input_dev *input)
 		request_threaded_irq(
 		irq, NULL,
 		certify_cover_detect,
-		IRQF_DISABLED | IRQF_TRIGGER_RISING |
+		IRQF_TRIGGER_RISING |
 		IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
 		"certify_cover", ddata);
 	if (ret < 0) {

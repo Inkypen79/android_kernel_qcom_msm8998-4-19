@@ -12,7 +12,6 @@
 
 #include <linux/platform_device.h>
 #include <linux/i2c.h>
-#include <linux/i2c-gpio.h>
 #include <linux/gpio.h>
 #include <linux/ktime.h>
 
@@ -288,7 +287,6 @@ static void muic_init_switch_dev_cb(void)
 				__func__, ret);
 		return;
 	}
-#endif /* CONFIG_SWITCH */
 
 #if defined(CONFIG_SEC_FACTORY)
 	ret = switch_dev_register(&switch_attached_muic_cable);
@@ -303,6 +301,7 @@ static void muic_init_switch_dev_cb(void)
 		pr_err("%s : Failed to register switch_uart3 device\n", __func__);
 		return;
 	}
+#endif /* CONFIG_SWITCH */
 #if defined(CONFIG_MUIC_NOTIFIER)
 	muic_notifier_register(&dock_notifier_block,
 			muic_handle_dock_notification, MUIC_NOTIFY_DEV_DOCK);

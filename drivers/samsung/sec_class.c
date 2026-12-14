@@ -19,8 +19,16 @@
 #include <linux/err.h>
 #include <linux/sec_class.h>
 
-/* CAUTION : Do not be declared as external sec_class  */
-static struct class *sec_class;
+/*
+ * Exported for the older drivers that call device_create(sec_class, ...)
+ * directly. New code should use sec_device_create().
+ */
+struct class *sec_class;
+EXPORT_SYMBOL(sec_class);
+
+struct device *sec_key;
+EXPORT_SYMBOL(sec_key);
+
 static atomic_t sec_dev;
 
 static int sec_class_match_device_by_name(struct device *dev, const void *data)
@@ -35,6 +43,7 @@ struct device *sec_dev_get_by_name(char *name)
 	return class_find_device(sec_class, NULL, name,
 			sec_class_match_device_by_name);
 }
+EXPORT_SYMBOL(sec_dev_get_by_name);
 
 struct device *___sec_device_create(void *drvdata, const char *fmt)
 {
@@ -59,6 +68,7 @@ struct device *___sec_device_create(void *drvdata, const char *fmt)
 
 	return dev;
 }
+EXPORT_SYMBOL(___sec_device_create);
 
 void sec_device_destroy(dev_t devt)
 {
@@ -69,6 +79,7 @@ void sec_device_destroy(dev_t devt)
 		device_destroy(sec_class, devt);
 	}
 }
+EXPORT_SYMBOL(sec_device_destroy);
 
 static int __init sec_class_create(void)
 {
@@ -77,6 +88,15 @@ static int __init sec_class_create(void)
 		pr_err("Failed to create class(sec) %ld\n", PTR_ERR(sec_class));
 		return PTR_ERR(sec_class);
 	}
+
+	/*
+	 * On 4.4 Samsung's gpio_keys created sec_key; the hall sensor drivers
+	 * add their *_detect attributes to it. Stock 4.19 gpio_keys doesn't.
+	 */
+	sec_key = ___sec_device_create(NULL, "sec_key");
+	if (IS_ERR(sec_key))
+		sec_key = NULL;
+
 	return 0;
 }
 arch_initcall_sync(sec_class_create);

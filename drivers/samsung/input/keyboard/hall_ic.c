@@ -22,7 +22,7 @@
 #include <linux/spinlock.h>
 #include <linux/wakelock.h>
 
-extern struct device *sec_key;
+#include <linux/sec_class.h>
 
 struct hall_drvdata {
 	struct input_dev *input;
@@ -154,7 +154,7 @@ static void init_hall_ic_irq(struct input_dev *input)
 		request_threaded_irq(
 		irq, NULL,
 		flip_cover_detect,
-		IRQF_DISABLED | IRQF_TRIGGER_RISING |
+		IRQF_TRIGGER_RISING |
 		IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
 		"flip_cover", ddata);
 	if (ret < 0) {

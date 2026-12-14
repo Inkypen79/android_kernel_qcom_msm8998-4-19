@@ -29,7 +29,9 @@
 #include <linux/sec_sysfs.h>
 #include <linux/sec_class.h>
 #include <linux/muic/s2mu004-muic-sysfs.h>
+#if defined(CONFIG_SEC_PARAM)
 #include <linux/sec_param.h>
+#endif
 
 #if defined(CONFIG_MUIC_HV) || defined(CONFIG_SUPPORT_QC30)
 #include "../battery_v2/include/sec_charging_common.h"
@@ -493,7 +495,7 @@ static ssize_t s2mu004_muic_set_afc_disable(struct device *dev,
 {
 	struct s2mu004_muic_data *muic_data = dev_get_drvdata(dev);
 	struct muic_platform_data *pdata = muic_data->pdata;
-	bool curr_val = pdata->afc_disable;
+	bool curr_val __maybe_unused = pdata->afc_disable;
 	int param_val, ret = 0;
 #if IS_ENABLED(CONFIG_CCIC_NOTIFIER)
 	struct muic_interface_t *muic_if = (struct muic_interface_t *)muic_data->if_data;
@@ -515,6 +517,11 @@ static ssize_t s2mu004_muic_set_afc_disable(struct device *dev,
 	param_val = pdata->afc_disable ? '1' : '0';
 #endif
 
+/*
+ * Samsung persists the AFC setting in the "param" partition through
+ * sec_param, which is not ported. Without it the setting lasts until reboot.
+ */
+#if defined(CONFIG_SEC_PARAM)
 #ifdef CM_OFFSET
 	ret = sec_set_param(CM_OFFSET + 1, (char)param_val);
 	if (ret < 0) {
@@ -534,6 +541,7 @@ static ssize_t s2mu004_muic_set_afc_disable(struct device *dev,
 		return ret;
 	}
 #endif
+#endif /* CONFIG_SEC_PARAM */
 
 	pr_info("%s afc_disable(%d)\n", __func__, pdata->afc_disable);
 

@@ -53,3 +53,7 @@ obj-$(CONFIG_CHARGER_S2MU004)   += s2mu004_charger.o
 obj-$(CONFIG_WIRELESS_CHARGER_BQ51221)	+= bq51221_charger.o
 obj-$(CONFIG_WIRELESS_CHARGER_P9220)	+= p9220_charger.o
 obj-$(CONFIG_WIRELESS_CHARGER_MFC)	+= mfc_charger.o
+
+# Samsung passes driver-private POWER_SUPPLY_EXT_PROP_* values through
+# enum power_supply_property parameters by design.
+ccflags-y += -Wno-enum-conversion

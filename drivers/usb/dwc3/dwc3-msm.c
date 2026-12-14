@@ -343,6 +343,7 @@ struct dwc3_msm {
 	atomic_t                in_p3;
 	unsigned int		lpm_to_suspend_delay;
 	enum plug_orientation	typec_orientation;
+	int			sec_cc_dir_gpio;	/* Samsung: CC direction input */
 	u32			num_gsi_event_buffers;
 	struct dwc3_event_buffer **gsi_ev_buff;
 	int pm_qos_latency;
@@ -2993,6 +2994,112 @@ static void dwc3_ext_event_notify(struct dwc3_msm *mdwc)
 	queue_delayed_work(mdwc->sm_usb_wq, &mdwc->sm_work, 0);
 }
 
+/*
+ * Samsung USB notifier interface (drivers/usb/notify/usb_notifier_qcom.c,
+ * drivers/ccic). On Samsung boards VBUS and ID come from the S2MU004 MUIC
+ * and S2MM005 Type-C controller instead of an extcon device, so these
+ * entry points feed the same state machine as the extcon notifiers below.
+ */
+static struct dwc3_msm *sec_mdwc;
+static int sec_speed_setting;	/* 1: restrict to high speed */
+
+static void sec_dwc3_update_orientation(struct dwc3_msm *mdwc, bool attached)
+{
+	struct dwc3 *dwc = platform_get_drvdata(mdwc->dwc3);	/* for dbg_event() */
+
+	if (!attached || !gpio_is_valid(mdwc->sec_cc_dir_gpio)) {
+		mdwc->typec_orientation = ORIENTATION_NONE;
+		return;
+	}
+
+	mdwc->typec_orientation = gpio_get_value(mdwc->sec_cc_dir_gpio) ?
+					ORIENTATION_CC2 : ORIENTATION_CC1;
+	dbg_event(0xFF, "cc_state", mdwc->typec_orientation);
+}
+
+void dwc3_max_speed_setting(int speed)
+{
+	sec_speed_setting = speed;
+}
+EXPORT_SYMBOL(dwc3_max_speed_setting);
+
+int dwc_msm_vbus_event(bool enable)
+{
+	struct dwc3_msm *mdwc = sec_mdwc;
+	struct dwc3 *dwc;
+
+	if (!mdwc)
+		return -ENODEV;
+
+	dwc = platform_get_drvdata(mdwc->dwc3);
+	sec_dwc3_update_orientation(mdwc, enable);
+
+	if (!mdwc->usb_data_enabled) {
+		dwc3_msm_gadget_vbus_draw(mdwc, enable ? 500 : 0);
+		return NOTIFY_DONE;
+	}
+
+	dev_dbg(mdwc->dev, "sec vbus:%d event received\n", enable);
+	if (mdwc->vbus_active == enable)
+		return NOTIFY_DONE;
+
+	mdwc->vbus_active = enable;
+	if (dwc3_is_otg_or_drd(dwc) && !mdwc->in_restart)
+		queue_work(mdwc->dwc3_wq, &mdwc->resume_work);
+
+	return NOTIFY_DONE;
+}
+EXPORT_SYMBOL(dwc_msm_vbus_event);
+
+int dwc_msm_id_event(bool enable)
+{
+	struct dwc3_msm *mdwc = sec_mdwc;
+	enum dwc3_id_state id = enable ? DWC3_ID_GROUND : DWC3_ID_FLOAT;
+	struct dwc3 *dwc;
+
+	if (!mdwc)
+		return -ENODEV;
+
+	dwc = platform_get_drvdata(mdwc->dwc3);	/* for dbg_event() */
+
+	if (!mdwc->usb_data_enabled)
+		return NOTIFY_DONE;
+
+	sec_dwc3_update_orientation(mdwc, enable);
+
+	dev_dbg(mdwc->dev, "sec host:%d (id:%d) event received\n", enable, id);
+	if (mdwc->id_state == id)
+		return NOTIFY_DONE;
+
+	mdwc->id_state = id;
+	dbg_event(0xFF, "id_state", mdwc->id_state);
+	queue_work(mdwc->dwc3_wq, &mdwc->resume_work);
+
+	return NOTIFY_DONE;
+}
+EXPORT_SYMBOL(dwc_msm_id_event);
+
+int dwc3_msm_is_suspended(void)
+{
+	if (!sec_mdwc)
+		return 1;
+
+	return pm_runtime_suspended(sec_mdwc->dev);
+}
+EXPORT_SYMBOL(dwc3_msm_is_suspended);
+
+int dwc3_msm_is_host_highspeed(void)
+{
+	struct dwc3 *dwc;
+
+	if (!sec_mdwc)
+		return 0;
+
+	dwc = platform_get_drvdata(sec_mdwc->dwc3);
+	return dwc->maximum_speed == USB_SPEED_HIGH;
+}
+EXPORT_SYMBOL(dwc3_msm_is_host_highspeed);
+
 static void dwc3_resume_work(struct work_struct *w)
 {
 	struct dwc3_msm *mdwc = container_of(w, struct dwc3_msm, resume_work);
@@ -3023,6 +3130,8 @@ static void dwc3_resume_work(struct work_struct *w)
 	}
 
 	dwc->maximum_speed = dwc->max_hw_supp_speed;
+	if (sec_speed_setting == 1)
+		dwc->maximum_speed = USB_SPEED_HIGH;
 	/* Check speed and Type-C polarity values in order to configure PHY */
 	if (edev && extcon_get_state(edev, extcon_id)) {
 		ret = extcon_get_property(edev, extcon_id,
@@ -4159,6 +4268,10 @@ static int dwc3_msm_probe(struct platform_device *pdev)
 	device_create_file(&pdev->dev, &dev_attr_bus_vote);
 	device_create_file(&pdev->dev, &dev_attr_usb_data_enabled);
 
+	/* Samsung: CC direction GPIO used to pick the SS PHY lane orientation */
+	mdwc->sec_cc_dir_gpio = of_get_named_gpio(node, "sec,cc-dir-gpio", 0);
+	sec_mdwc = mdwc;
+
 	return 0;
 
 put_dwc3:
@@ -4178,6 +4291,9 @@ static int dwc3_msm_remove(struct platform_device *pdev)
 	struct dwc3_msm	*mdwc = platform_get_drvdata(pdev);
 	struct dwc3 *dwc = platform_get_drvdata(mdwc->dwc3);
 	int ret_pm;
+
+	if (sec_mdwc == mdwc)
+		sec_mdwc = NULL;
 
 	device_remove_file(&pdev->dev, &dev_attr_mode);
 	device_remove_file(&pdev->dev, &dev_attr_usb_data_enabled);

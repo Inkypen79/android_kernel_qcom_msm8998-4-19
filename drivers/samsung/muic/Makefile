@@ -53,3 +53,7 @@ obj-$(CONFIG_MUIC_UNIVERSAL_MAX77854)	+= universal/muic_hv_max77854.o
 obj-$(CONFIG_MUIC_UNIVERSAL_SM5720)	+= universal/muic_sm5720_afc.o
 obj-$(CONFIG_MUIC_S2MU004)	+= s2mu004-muic-afc.o
 endif
+
+# Samsung passes driver-private POWER_SUPPLY_EXT_PROP_* values through
+# enum power_supply_property parameters by design.
+ccflags-y += -Wno-enum-conversion

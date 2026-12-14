@@ -53,8 +53,7 @@ Copyright (C) 2012, Samsung Electronics. All rights reserved.
 #include <linux/interrupt.h>
 #include <linux/msm-bus.h>
 /*#include <linux/hall.h>*/
-#include <linux/sync.h>
-#include <linux/sw_sync.h>
+/* <linux/sync.h> and <linux/sw_sync.h> no longer exist on 4.19 */
 #include <linux/sched.h>
 #include <linux/dma-buf.h>
 #include <linux/debugfs.h>

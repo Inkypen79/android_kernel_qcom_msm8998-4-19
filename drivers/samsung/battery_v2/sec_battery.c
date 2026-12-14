@@ -10,8 +10,22 @@
  * published by the Free Software Foundation.
  */
 #include "include/sec_battery.h"
+#if defined(CONFIG_SEC_PARAM)
 #include <linux/sec_param.h>
+#else
+/*
+ * sec_param (Samsung's "param" partition) is not ported, so the wireless
+ * pad setting is not persisted. The Tab S4 has no wireless charging.
+ */
+#define param_index_wireless_charging_mode	0
+static inline int sec_set_param(int index, void *value)
+{
+	return 0;
+}
+#endif
+#if defined(CONFIG_SEC_BSP)
 #include <linux/qcom/sec_hw_param.h>
+#endif
 
 bool sleep_mode = false;
 
@@ -2961,7 +2975,9 @@ static void sec_bat_get_battery_info(
 		battery->temper_amb,
 		battery->current_avg, battery->current_adc);
 
+#if defined(CONFIG_SEC_BSP)
 	battery_last_dcvs(battery->capacity, battery->voltage_avg, battery->temperature, battery->current_avg);
+#endif
 }
 
 static void sec_bat_polling_work(struct work_struct *work)
@@ -5025,41 +5041,41 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 	case CISD_DATA:
 		{
 			struct cisd *pcisd = &battery->cisd;
-			char temp_buf[1024] = {0,};
 			int j = 0;
 
-			sprintf(temp_buf+strlen(temp_buf), "%d", pcisd->data[CISD_DATA_RESET_ALG]);
+			/* written straight into the sysfs page: no stack buffer */
+			i += scnprintf(buf + i, PAGE_SIZE - i, "%d", pcisd->data[CISD_DATA_RESET_ALG]);
 			for (j = CISD_DATA_RESET_ALG + 1; j < CISD_DATA_MAX_PER_DAY; j++)
-				sprintf(temp_buf+strlen(temp_buf), " %d", pcisd->data[j]);
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
+				i += scnprintf(buf + i, PAGE_SIZE - i, " %d", pcisd->data[j]);
+			i += scnprintf(buf + i, PAGE_SIZE - i, "\n");
 		}
 		break;
 	case CISD_DATA_JSON:
 		{
 			struct cisd *pcisd = &battery->cisd;
-			char temp_buf[1920] = {0,};
 			int j = 0;
 
-			sprintf(temp_buf+strlen(temp_buf), "\"%s\":\"%d\"",
+			i += scnprintf(buf + i, PAGE_SIZE - i, "\"%s\":\"%d\"",
 					cisd_data_str[CISD_DATA_RESET_ALG], pcisd->data[CISD_DATA_RESET_ALG]);
 			for (j = CISD_DATA_RESET_ALG + 1; j < CISD_DATA_MAX; j++)
-				sprintf(temp_buf+strlen(temp_buf), ",\"%s\":\"%d\"", cisd_data_str[j], pcisd->data[j]);
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
+				i += scnprintf(buf + i, PAGE_SIZE - i, ",\"%s\":\"%d\"",
+						cisd_data_str[j], pcisd->data[j]);
+			i += scnprintf(buf + i, PAGE_SIZE - i, "\n");
 		}
 		break;
 	case CISD_DATA_D_JSON:
 		{
 			struct cisd *pcisd = &battery->cisd;
-			char temp_buf[1920] = {0,};
 			int j = 0;
 
-			sprintf(temp_buf+strlen(temp_buf), "\"%s\":\"%d\"",
+			i += scnprintf(buf + i, PAGE_SIZE - i, "\"%s\":\"%d\"",
 				cisd_data_str_d[CISD_DATA_FULL_COUNT_PER_DAY-CISD_DATA_MAX],
 				pcisd->data[CISD_DATA_FULL_COUNT_PER_DAY]);
 			for (j = CISD_DATA_FULL_COUNT_PER_DAY + 1; j < CISD_DATA_MAX_PER_DAY; j++) {
-				sprintf(temp_buf+strlen(temp_buf), ",\"%s\":\"%d\"",
+				i += scnprintf(buf + i, PAGE_SIZE - i, ",\"%s\":\"%d\"",
 				cisd_data_str_d[j-CISD_DATA_MAX], pcisd->data[j]);
 			}
+			i += scnprintf(buf + i, PAGE_SIZE - i, "\n");
 
 			/* Clear Daily Data */
 			for (j = CISD_DATA_FULL_COUNT_PER_DAY; j < CISD_DATA_MAX_PER_DAY; j++)
@@ -5085,7 +5101,6 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 			pcisd->data[CISD_DATA_CHG_USB_TEMP_MIN_PER_DAY] = 1000;
 
 			pcisd->data[CISD_DATA_CAP_MIN_PER_DAY] = 0xFFFF;
-			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
 		}
 		break;
 	case CISD_WIRE_COUNT:
@@ -6183,8 +6198,9 @@ ssize_t sec_bat_store_attrs(
 						&temp_data[69], &temp_data[70], &temp_data[71],
 						&temp_data[72], &temp_data[73], &temp_data[74],
 						&temp_data[75], &temp_data[76]) <= CISD_DATA_MAX_PER_DAY) {
-					for (i = 0; i < CISD_DATA_MAX_PER_DAY; i++)
+					for (i = 0; i < CISD_DATA_MAX_PER_DAY; i++) {
 						pcisd->data[i] = 0;
+					}
 						pcisd->data[CISD_DATA_ALG_INDEX] = battery->pdata->cisd_alg_index;
 						pcisd->data[CISD_DATA_FULL_COUNT] = temp_data[0];
 						pcisd->data[CISD_DATA_CAP_MAX] = temp_data[1];
@@ -9863,7 +9879,8 @@ static int sec_battery_probe(struct platform_device *pdev)
 	battery->pdata->store_mode_charging_max = STORE_MODE_CHARGING_MAX;
 	battery->pdata->store_mode_charging_min = STORE_MODE_CHARGING_MIN;
 
-#if !defined(CONFIG_SEC_FACTORY)
+/* sales_code_is() reads the param partition (drivers/misc/sec_param.c) */
+#if !defined(CONFIG_SEC_FACTORY) && defined(CONFIG_SEC_PARAM)
 	if (sales_code_is("VZW")) {
 		dev_err(battery->dev, "%s: Sales is VZW\n", __func__);
 		battery->pdata->store_mode_charging_max = STORE_MODE_CHARGING_MAX_VZW;

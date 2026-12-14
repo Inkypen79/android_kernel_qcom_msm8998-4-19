@@ -35,7 +35,13 @@ extern int dwc_msm_vbus_event(bool enable);
 extern int dwc_msm_id_event(bool enable);
 extern void dwc3_max_speed_setting(int speed);
 
-extern void set_ncm_ready(bool ready);
+/*
+ * Samsung's f_ncm tracks NCM readiness; the 4.19 f_ncm doesn't. A port of
+ * Samsung's f_ncm can override this.
+ */
+void __weak set_ncm_ready(bool ready)
+{
+}
 
 #if defined(CONFIG_CCIC_NOTIFIER)
 int is_host;

@@ -166,7 +166,11 @@ static const char *dev_to_str(muic_attached_dev_t n)
 }
 
 #if !IS_ENABLED(CONFIG_SEC_FACTORY)
-extern int s2mu004_haptic_reset(void);
+/* Provided by the S2MU004 haptic driver once it is ported */
+int __weak s2mu004_haptic_reset(void)
+{
+	return 0;
+}
 #endif
 extern unsigned int lpcharge;
 static struct s2mu004_muic_data *static_data;
@@ -2316,6 +2320,7 @@ vbus_noti:
 #if defined(CONFIG_VBUS_NOTIFIER)
 	vbus_notifier_handle((!!vbvolt) ? STATUS_VBUS_HIGH : STATUS_VBUS_LOW);
 #endif /* CONFIG_VBUS_NOTIFIER */
+	return;
 }
 
 static void s2mu004_muic_if_detect_dev(void *mdata)

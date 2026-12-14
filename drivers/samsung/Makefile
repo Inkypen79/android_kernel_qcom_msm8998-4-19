@@ -1,4 +1,4 @@
-obj-$(CONFIG_DRV_SAMSUNG)	+= sec_class.o
+obj-$(CONFIG_DRV_SAMSUNG)	+= sec_class.o sec_bootparam.o
 
 obj-$(CONFIG_ADSP_FACTORY)      += adsp_factory/
 obj-$(CONFIG_BATTERY_SAMSUNG)	+= battery_v2/

@@ -231,6 +231,6 @@ source "drivers/gpu/msm/Kconfig"
 
 source "drivers/energy_model/Kconfig"
 
-source "drivers/samsung/Kconfig"
-
 endmenu
+
+source "drivers/samsung/Kconfig"

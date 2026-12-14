@@ -14,13 +14,20 @@
 
 #define DEBUG
 
-static struct qpnp_vadc_chip *adc_client;
-
+/*
+ * PM8998 ADC access through IIO (qcom-spmi-adc5, "qcom,spmi-adc-rev2").
+ *
+ * Samsung's 4.4 driver used the qpnp-vadc API and returned the raw ADC
+ * code, which the thermistor tables in the device tree are written in.
+ * IIO "raw" reads return the same 16-bit code, provided the channels in the
+ * device tree use Samsung's settings (ratiometric, 1024 decimation, 200us
+ * settle). Channels are looked up by the io-channel-names of the battery
+ * node; a missing channel reads as an error and the last good value is kept.
+ */
 struct adc_list {
 	const char*	name;
 	struct iio_channel *channel;
-	struct qpnp_vadc_result prev_value;
-	//bool is_used;
+	int prev_value;
 };
 
 static struct adc_list batt_adc_list[SEC_BAT_ADC_CHANNEL_NUM] = {
@@ -39,82 +46,78 @@ static struct adc_list batt_adc_list[SEC_BAT_ADC_CHANNEL_NUM] = {
 	{.name = "adc-usb-temp"},
 	{.name = "adc-blkt-temp"},
 };
+
 static void sec_bat_adc_ap_init(struct platform_device *pdev,
 		struct sec_battery_info *battery)
 {
-	adc_client = qpnp_get_vadc(battery->dev, "sec-battery");
+	int i;
 
-	if (IS_ERR(adc_client)) {
-		int rc;
-		rc = PTR_ERR(adc_client);
-		if (rc != -EPROBE_DEFER)
-			pr_err("%s: Fail to get vadc %d\n", __func__, rc);
+	for (i = 0; i < SEC_BAT_ADC_CHANNEL_NUM; i++) {
+		struct iio_channel *chan;
+
+		chan = iio_channel_get(battery->dev, batt_adc_list[i].name);
+		if (IS_ERR(chan)) {
+			if (PTR_ERR(chan) == -EPROBE_DEFER)
+				pr_warn("%s: %s: ADC not ready\n", __func__,
+					batt_adc_list[i].name);
+			batt_adc_list[i].channel = NULL;
+			continue;
+		}
+		batt_adc_list[i].channel = chan;
 	}
 }
 
-static void sec_bat_read_adc(struct qpnp_vadc_chip *vadc, int channel,
-		struct qpnp_vadc_result *result, int adc_channel)
+static int sec_bat_read_adc(int adc_channel, bool processed)
 {
-	int ret = 0;
+	struct iio_channel *chan = batt_adc_list[adc_channel].channel;
 	int retry_cnt = RETRY_CNT;
+	int ret, val = 0;
 
-	do { 
-		ret = qpnp_vadc_read(vadc, channel, result);
-		retry_cnt--; 
-	} while ((retry_cnt > 0) && ret);
+	if (!chan)
+		return batt_adc_list[adc_channel].prev_value;
 
-	if (retry_cnt <= 0) { 
-		pr_err("%s: Error in ADC(%d) retry_cnt(%d)\n", __func__, adc_channel, retry_cnt); 
-		result->adc_code = batt_adc_list[adc_channel].prev_value.adc_code;
-		result->physical = batt_adc_list[adc_channel].prev_value.physical;
-	} else {
-		batt_adc_list[adc_channel].prev_value.adc_code = result->adc_code;
-		batt_adc_list[adc_channel].prev_value.physical = result->physical;
+	do {
+		if (processed)
+			ret = iio_read_channel_processed(chan, &val);
+		else
+			ret = iio_read_channel_raw(chan, &val);
+		retry_cnt--;
+	} while ((retry_cnt > 0) && ret < 0);
+
+	if (ret < 0) {
+		pr_err("%s: Error in ADC(%d) ret(%d)\n", __func__, adc_channel, ret);
+		return batt_adc_list[adc_channel].prev_value;
 	}
+
+	batt_adc_list[adc_channel].prev_value = val;
+	return val;
 }
 
 static int sec_bat_adc_ap_read(struct sec_battery_info *battery, int channel)
 {
-	struct qpnp_vadc_result results;
 	int data = -1;
 
 	switch (channel)
 	{
 	case SEC_BAT_ADC_CHANNEL_TEMP:
-		sec_bat_read_adc(adc_client, VADC_AMUX3_GPIO_PU2, &results, channel);
-		data = results.adc_code;
+	case SEC_BAT_ADC_CHANNEL_USB_TEMP:
+	case SEC_BAT_ADC_CHANNEL_CHG_TEMP:
+	case SEC_BAT_ADC_CHANNEL_WPC_TEMP:
+	case SEC_BAT_ADC_CHANNEL_BLKT_TEMP:
+	case SEC_BAT_ADC_CHANNEL_SLAVE_CHG_TEMP:
+		/* raw ADC code, as used by the device tree thermistor tables */
+		data = sec_bat_read_adc(channel, false);
 		break;
 	case SEC_BAT_ADC_CHANNEL_TEMP_AMBIENT:
 		data = 33000;
 		break;
 	case SEC_BAT_ADC_CHANNEL_BAT_CHECK:
-		sec_bat_read_adc(NULL, LR_MUX2_BAT_ID, &results, channel);
-		pr_debug("BAT_ID physical= %lld, raw = 0x%x\n", results.physical, results.adc_code);
-		data = results.physical;
-		break;
-	case SEC_BAT_ADC_CHANNEL_USB_TEMP:
-		sec_bat_read_adc(adc_client, VADC_AMUX5_GPIO_PU2, &results, channel);
-		data = results.adc_code;
-		break;	
-	case SEC_BAT_ADC_CHANNEL_CHG_TEMP:
-		sec_bat_read_adc(adc_client, VADC_AMUX_THM4_PU2, &results, channel);
-		data = results.adc_code;
-		break;
-	case SEC_BAT_ADC_CHANNEL_WPC_TEMP:
-		sec_bat_read_adc(adc_client, VADC_AMUX3_GPIO_PU2, &results, channel);
-		data = results.adc_code;
+		/* battery ID voltage in uV */
+		data = sec_bat_read_adc(channel, true);
 		break;
 	case SEC_BAT_ADC_CHANNEL_INBAT_VOLTAGE:
-		sec_bat_read_adc(adc_client, VBAT_SNS, &results, channel);
-		data = ((int)results.physical)/1000;
-		break;
-	case SEC_BAT_ADC_CHANNEL_BLKT_TEMP:
-		sec_bat_read_adc(adc_client, VADC_AMUX4_GPIO_PU2, &results, channel);
-		data = results.adc_code;
-		break;
-	case SEC_BAT_ADC_CHANNEL_SLAVE_CHG_TEMP:
-		sec_bat_read_adc(adc_client, VADC_AMUX2_GPIO_PU2, &results, channel);
-		data = results.adc_code;
+		/* uV -> mV */
+		data = sec_bat_read_adc(channel, true) / 1000;
 		break;
 	default :
 		break;

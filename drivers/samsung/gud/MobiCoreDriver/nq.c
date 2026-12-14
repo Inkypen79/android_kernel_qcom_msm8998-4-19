@@ -12,6 +12,7 @@
  * GNU General Public License for more details.
  */
 
+#include <linux/sched/clock.h>
 #include <linux/debugfs.h>
 #include <linux/delay.h>
 #include <linux/err.h>
