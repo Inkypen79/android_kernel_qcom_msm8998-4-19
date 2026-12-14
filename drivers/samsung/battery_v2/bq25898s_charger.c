@@ -539,7 +539,8 @@ static int bq25898s_charger_probe(struct i2c_client *client,
 	pr_info("%s: input: %d, charging: %d\n", __func__, charger->input_current, charger->charging_current);
 
 	charger->psy_chg = power_supply_register(charger->dev, &bq25898s_charger_power_supply_desc, &charger_cfg);
-	if (!charger->psy_chg) {
+	if (IS_ERR(charger->psy_chg)) {
+		ret = PTR_ERR(charger->psy_chg);
 		pr_err("%s: Failed to Register psy_chg\n", __func__);
 		goto err_data_free;
 	}

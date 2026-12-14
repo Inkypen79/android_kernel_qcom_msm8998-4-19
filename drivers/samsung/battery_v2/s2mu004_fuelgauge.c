@@ -2002,7 +2002,8 @@ static int s2mu004_fuelgauge_probe(struct i2c_client *client,
 
 	psy_cfg.drv_data = fuelgauge;
 	fuelgauge->psy_fg = power_supply_register(&client->dev, &s2mu004_fuelgauge_power_supply_desc, &psy_cfg);
-	if (ret) {
+	if (IS_ERR(fuelgauge->psy_fg)) {
+		ret = PTR_ERR(fuelgauge->psy_fg);
 		pr_err("%s: Failed to Register psy_fg\n", __func__);
 		goto err_data_free;
 	}

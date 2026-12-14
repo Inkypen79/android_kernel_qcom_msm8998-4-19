@@ -1722,12 +1722,14 @@ static int s2mu004_charger_probe(struct platform_device *pdev)
 	psy_cfg.num_supplicants = ARRAY_SIZE(s2mu004_supplied_to),
 
 	charger->psy_chg = power_supply_register(&pdev->dev, &s2mu004_charger_power_supply_desc, &psy_cfg);
-	if (ret) {
+	if (IS_ERR(charger->psy_chg)) {
+		ret = PTR_ERR(charger->psy_chg);
 		goto err_power_supply_register;
 	}
 
 	charger->psy_otg = power_supply_register(&pdev->dev, &otg_power_supply_desc, &psy_cfg);
-	if (ret) {
+	if (IS_ERR(charger->psy_otg)) {
+		ret = PTR_ERR(charger->psy_otg);
 		goto err_power_supply_register_otg;
 	}
 

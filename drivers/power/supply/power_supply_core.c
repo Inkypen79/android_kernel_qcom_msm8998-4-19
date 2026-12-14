@@ -871,7 +871,13 @@ __power_supply_register(struct device *parent,
 		pr_warn("%s: Expected proper parent device for '%s'\n",
 			__func__, desc->name);
 
-	if (!desc || !desc->name || !desc->properties || !desc->num_properties)
+	/*
+	 * Samsung's battery_v2 drivers register internal supplies with no
+	 * properties (empty, non-NULL arrays) that are only queried through
+	 * power_supply_get_property(); 4.4 allowed that, so don't require
+	 * num_properties.
+	 */
+	if (!desc || !desc->name || !desc->properties)
 		return ERR_PTR(-EINVAL);
 
 	for (i = 0; i < desc->num_properties; ++i) {
