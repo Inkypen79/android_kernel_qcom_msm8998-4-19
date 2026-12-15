@@ -9,10 +9,23 @@ config QRTR
 	  protocol is used to communicate with services provided by other
 	  hardware blocks in the system.
 
-	  In order to do service lookups, a userspace daemon is required to
-	  maintain a service listing.
+	  In order to do service lookups, a name service is required to
+	  maintain a service listing: either QRTR_NS or a userspace daemon
+	  (qrtr-ns).
 
 if QRTR
+
+config QRTR_NS
+	bool "In-kernel QRTR name service"
+	depends on QRTR=y
+	default y
+	help
+	  Run the QRTR name service in the kernel, bound to the control port
+	  from boot, as the 4.4 IPC router did. Without a name service no
+	  remote processor completes the IPC router handshake, as qrtr.c
+	  only says HELLO once the control port is bound.
+
+	  Say N only if userspace runs its own qrtr-ns daemon.
 
 config QRTR_WAKEUP_MS
 	int "QRTR Wakeup timeout"
