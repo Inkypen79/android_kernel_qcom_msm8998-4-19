@@ -9,3 +9,4 @@ obj-$(CONFIG_SEC_DEBUG_SUMMARY) += sec_debug_summary.o
 obj-$(CONFIG_SEC_NAD)		+= sec_nad.o
 obj-$(CONFIG_SEC_LOG_BUF)	+= sec_log_buf.o
 obj-$(CONFIG_SEC_SPLASH_EARLYCON)	+= sec_splash_con.o
+obj-$(CONFIG_SEC_DEBUG_SUMMARY_LITE)	+= sec_debug_summary_lite.o

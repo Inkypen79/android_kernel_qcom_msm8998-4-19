@@ -49,3 +49,14 @@ config SEC_SPLASH_EARLYCON
 	  With msm8998-sec-gts4l-simplefb-debug.dtsi (splash region no-map)
 	  it becomes full screen from early_initcall and runs for the whole
 	  boot. Bring-up only; say N for normal builds.
+
+config SEC_DEBUG_SUMMARY_LITE
+	bool "Minimal Samsung debug summary (SMEM_ID_VENDOR2)"
+	depends on QCOM_SMEM && MSM_SUBSYSTEM_RESTART && !SEC_DEBUG_SUMMARY
+	help
+	  Allocate the SMEM_ID_VENDOR2 debug summary Samsung's modem and
+	  bootloader expect, with only the header and subsystem pointers set,
+	  and print the modem's crash details (type, task, file, line,
+	  message) when it crashes. Samsung's modem firmware records its
+	  crash there rather than in the standard failure-reason item.
+	  For bring-up without the full SEC_DEBUG.
