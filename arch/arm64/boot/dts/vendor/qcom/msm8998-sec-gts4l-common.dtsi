@@ -38,7 +38,6 @@
 /delete-node/ &modem_mem;
 /delete-node/ &pil_adsp_mem;
 /delete-node/ &spss_mem;
-/delete-node/ &qseecom_mem;
 /delete-node/ &dfps_data_memory;
 
 &{/reserved-memory} {
@@ -86,12 +85,6 @@
 		reg = <0x0 0x96400000 0x0 0x6000000>;
 	};
 
-	/* Samsung TZ expects QSEECOM at a fixed address */
-	qseecom_mem: qseecom_region@fb200000 {
-		compatible = "shared-dma-pool";
-		reusable;
-		reg = <0x0 0xfb200000 0x0 0x2400000>;
-	};
 
 	/*
 	 * Regions owned by Samsung's bootloader, debug and security
@@ -697,3 +690,15 @@
 		qcom,ce-opp-freq = <171430000>;
 	};
 };
+
+/*
+ * QSEECOM ION heap (heap 27): qseecomd allocates its listener buffers
+ * (RPMB, SSD, secure UI) here. Keep CAF's dynamic CMA pool (below 4 GiB,
+ * 4 MiB aligned); only the size follows Samsung (36 MiB). Samsung's 4.4 DT
+ * fixed it at 0xfb200000, which is not 4 MiB aligned, so in 4.19 the CMA
+ * pool was never created, heap 27 failed and keymaster could not load.
+ */
+&qseecom_mem {
+	size = <0x0 0x2400000>;
+};
+
