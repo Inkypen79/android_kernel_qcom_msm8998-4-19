@@ -811,10 +811,10 @@ static void log_failure_reason(const struct pil_tz_data *d)
 	if (d->smem_id == -1)
 		return;
 
-	smem_reason = qcom_smem_get(QCOM_SMEM_HOST_ANY, d->smem_id, &size);
+	smem_reason = qcom_smem_find(d->smem_id, &size);
 	if (IS_ERR(smem_reason) || !size) {
-		pr_err("%s SFR: (unknown, qcom_smem_get failed).\n",
-									name);
+		pr_err("%s SFR: (unknown, qcom_smem_get failed: %ld).\n",
+		       name, IS_ERR(smem_reason) ? PTR_ERR(smem_reason) : 0L);
 		return;
 	}
 	if (!smem_reason[0]) {

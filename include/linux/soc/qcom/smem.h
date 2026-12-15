@@ -6,6 +6,7 @@
 
 int qcom_smem_alloc(unsigned host, unsigned item, size_t size);
 void *qcom_smem_get(unsigned host, unsigned item, size_t *size);
+void *qcom_smem_find(unsigned int item, size_t *size);
 
 int qcom_smem_get_free_space(unsigned host);
 

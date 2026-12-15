@@ -717,6 +717,34 @@ void *qcom_smem_get(unsigned host, unsigned item, size_t *size)
 EXPORT_SYMBOL(qcom_smem_get);
 
 /**
+ * qcom_smem_find() - find an item in any partition
+ * @item:	smem item handle
+ * @size:	pointer to be filled out with size of the item
+ *
+ * Like qcom_smem_get(QCOM_SMEM_HOST_ANY, ...), which only looks in the
+ * global partition, but also searches every private partition, as the
+ * 4.4 msm smem driver's SMEM_ANY_HOST_FLAG lookup did. Remote processors
+ * such as the modem may allocate items like their failure reason
+ * (SMEM_SSR_REASON_*) in the partition they share with the apps processor.
+ */
+void *qcom_smem_find(unsigned int item, size_t *size)
+{
+	void *ptr = qcom_smem_get(QCOM_SMEM_HOST_ANY, item, size);
+	unsigned int host;
+
+	for (host = 0; host < SMEM_HOST_COUNT; host++) {
+		if (!IS_ERR(ptr) || PTR_ERR(ptr) == -EPROBE_DEFER)
+			break;
+		if (!__smem->partition_desc[host].virt_base)
+			continue;
+		ptr = qcom_smem_get(host, item, size);
+	}
+
+	return ptr;
+}
+EXPORT_SYMBOL(qcom_smem_find);
+
+/**
  * qcom_smem_get_free_space() - retrieve amount of free space in a partition
  * @host:	the remote processor identifying a partition, or -1
  *

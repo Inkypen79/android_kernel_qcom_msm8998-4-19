@@ -42,8 +42,7 @@ static int microdump_modem_notifier_nb(struct notifier_block *nb,
 
 	memset(segment, 0, sizeof(segment));
 
-	crash_reason = qcom_smem_get(QCOM_SMEM_HOST_ANY
-				, SMEM_SSR_REASON_MSS0, &size_reason);
+	crash_reason = qcom_smem_find(SMEM_SSR_REASON_MSS0, &size_reason);
 
 	if (IS_ERR_OR_NULL(crash_reason)) {
 		pr_info("%s: smem %d not available\n",
