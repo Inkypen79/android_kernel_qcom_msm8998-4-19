@@ -563,6 +563,13 @@
 	pinctrl-0 = <&sec_certify_hall_default>;
 };
 
+/* The stock 4.19 msm8998-v2.dtsi appends a version number to the
+ * slpi firmware name. Override it to match stock Samsung firmware
+ */
+&ssc_sensors {
+    qcom,firmware-name = "slpi";
+};
+
 /*
  * Audio: WCD934x (Tavil) codec with four TFA9896 speaker amplifiers on
  * BLSP2 QUP5 (i2c_11). There are no WSA881x speakers, no WCD9335, no USB-C
