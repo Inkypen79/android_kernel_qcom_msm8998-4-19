@@ -1409,8 +1409,14 @@ static void mdss_mdp_cmd_pingpong_done(void *arg)
 			if (!ctl->commit_in_progress)
 				schedule_work(&ctx->pp_done_work);
 
-			mdss_mdp_resource_control(ctl,
-				MDP_RSRC_CTL_EVENT_PP_DONE);
+			/*
+			 * PP_DONE schedules gating the clocks when idle; a
+			 * TCON panel needs them running while it is on.
+			 */
+			if (!ctl->panel_data ||
+			    !ctl->panel_data->panel_info.mipi.tcon_clk_on)
+				mdss_mdp_resource_control(ctl,
+					MDP_RSRC_CTL_EVENT_PP_DONE);
 		}
 		wake_up_all(&ctx->pp_waitq);
 	} else {

@@ -527,6 +527,12 @@ struct mipi_panel_info {
 	char no_max_pkt_size;
 	/* Clock required during LP commands */
 	bool force_clk_lane_hs;
+	/*
+	 * Keep the DSI link clocks running while the panel is on: panels
+	 * behind a timing controller (Samsung's ANA38401 TCON) derive their
+	 * timing from the DSI clock and stop sending TE when it is gated.
+	 */
+	bool tcon_clk_on;
 
 	char vsync_enable;
 	char hw_vsync_mode;

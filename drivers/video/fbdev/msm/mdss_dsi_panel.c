@@ -2985,6 +2985,8 @@ static int mdss_panel_parse_dt(struct device_node *np,
 
 	pinfo->mipi.force_clk_lane_hs = of_property_read_bool(np,
 		"qcom,mdss-dsi-force-clock-lane-hs");
+	pinfo->mipi.tcon_clk_on = of_property_read_bool(np,
+		"samsung,tcon-clk-on-support");
 
 	rc = mdss_dsi_parse_panel_features(np, ctrl_pdata);
 	if (rc) {
