@@ -1458,8 +1458,12 @@ static int mdss_dsi_parse_dcs_cmds(struct device_node *np,
 		return -ENOMEM;
 	}
 
-	pcmds->name = kmalloc(sizeof(cmd_key), GFP_KERNEL);
-	strcpy(pcmds->name, cmd_key);
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	/* Samsung's sizeof(cmd_key) allocated pointer-size bytes for the name */
+	pcmds->name = kstrdup(cmd_key, GFP_KERNEL);
+	if (!pcmds->name)
+		return -ENOMEM;
+#endif
 
 	buf = kzalloc(sizeof(char) * blen, GFP_KERNEL);
 	if (!buf)
