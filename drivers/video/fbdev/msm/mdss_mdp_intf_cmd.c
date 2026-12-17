@@ -13,6 +13,10 @@
 #include "mdss_dsi_clk.h"
 #include <linux/interrupt.h>
 
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+#include "samsung/ss_dsi_panel_common.h"
+#endif
+
 #define MAX_RECOVERY_TRIALS 10
 #define MAX_SESSIONS 2
 
@@ -1113,6 +1117,21 @@ static inline void mdss_mdp_cmd_clk_off(struct mdss_mdp_cmd_ctx *ctx)
 {
 	struct mdss_data_type *mdata = mdss_mdp_get_mdata();
 	struct dsi_panel_clk_ctrl clk_ctrl;
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	struct samsung_display_driver_data *vdd = samsung_get_vdd();
+	struct mdss_dsi_ctrl_pdata *ctrl_pdata;
+	struct mdss_mdp_ctl *ctl;
+	struct mdss_panel_data *pdata;
+	bool tcon_clk_on_support;
+
+	ctl = ctx->ctl;
+	pdata = ctl->panel_data;
+	ctrl_pdata = container_of(pdata, struct mdss_dsi_ctrl_pdata,
+						panel_data);
+	tcon_clk_on_support =
+		vdd->dtsi_data[ctrl_pdata->ndx].samsung_tcon_clk_on_support;
+#endif
+
 
 	pr_debug("%pS-->%s: task:%s ctx%d\n", __builtin_return_address(0),
 		__func__, current->group_leader->comm, ctx->current_pp_num);
@@ -1135,6 +1154,18 @@ static inline void mdss_mdp_cmd_clk_off(struct mdss_mdp_cmd_ctx *ctx)
 		mdss_mdp_ctl_intf_event
 			(ctx->ctl, MDSS_EVENT_PANEL_CLK_CTRL,
 			(void *)&clk_ctrl, flags);
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+		/* In case of tcon_clk_on_support, like ANAPASS,
+		 * it skips disable display clock during booting.
+		 * To ballance clk ref count, disable clk.
+		 */
+		if (unlikely(vdd->samsung_first_blank) &&
+				tcon_clk_on_support) {
+			mdss_mdp_ctl_intf_event
+				(ctx->ctl, MDSS_EVENT_PANEL_CLK_CTRL,
+				(void *)&clk_ctrl, flags);
+		}
+#endif
 	} else {
 		pr_err("OFF with ctl:NULL\n");
 	}
@@ -1161,6 +1192,10 @@ static void mdss_mdp_cmd_readptr_done(void *arg)
 	MDSS_XLOG(ctl->num, atomic_read(&ctx->koff_cnt));
 	trace_mdp_cmd_readptr_done(ctl->num, atomic_read(&ctx->koff_cnt));
 	complete_all(&ctx->rdptr_done);
+
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	LCD_DEBUG("ctl : %d koff_cnt : %d\n", ctl->num, atomic_read(&ctx->koff_cnt));
+#endif
 
 	/* If caller is waiting for the read pointer, notify. */
 	if (atomic_read(&ctx->rdptr_cnt)) {
@@ -1368,6 +1403,11 @@ static void mdss_mdp_cmd_pingpong_done(void *arg)
 	struct mdss_mdp_vsync_handler *tmp;
 	ktime_t vsync_time;
 	bool sync_ppdone;
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	struct samsung_display_driver_data *vdd = samsung_get_vdd();
+	struct mdss_panel_data *pdata;
+	struct mdss_dsi_ctrl_pdata *ctrl_pdata;
+#endif
 
 	if (!ctx) {
 		pr_err("%s: invalid ctx\n", __func__);
@@ -1409,6 +1449,15 @@ static void mdss_mdp_cmd_pingpong_done(void *arg)
 			if (!ctl->commit_in_progress)
 				schedule_work(&ctx->pp_done_work);
 
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+			pdata = ctl->panel_data;
+			ctrl_pdata = container_of(pdata, struct mdss_dsi_ctrl_pdata,
+						panel_data);
+			if (ctrl_pdata
+				&& !vdd->dtsi_data[ctrl_pdata->ndx].samsung_tcon_clk_on_support)
+				mdss_mdp_resource_control(ctl,
+					MDP_RSRC_CTL_EVENT_PP_DONE);
+#else
 			/*
 			 * PP_DONE schedules gating the clocks when idle; a
 			 * TCON panel needs them running while it is on.
@@ -1417,6 +1466,7 @@ static void mdss_mdp_cmd_pingpong_done(void *arg)
 			    !ctl->panel_data->panel_info.mipi.tcon_clk_on)
 				mdss_mdp_resource_control(ctl,
 					MDP_RSRC_CTL_EVENT_PP_DONE);
+#endif
 		}
 		wake_up_all(&ctx->pp_waitq);
 	} else {
@@ -2023,6 +2073,17 @@ int mdss_mdp_cmd_reconfigure_splash_done(struct mdss_mdp_ctl *ctl,
 	struct mdss_mdp_ctl *sctl = NULL;
 	struct mdss_mdp_cmd_ctx *sctx = NULL;
 	struct dsi_panel_clk_ctrl clk_ctrl;
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	struct samsung_display_driver_data *vdd = samsung_get_vdd();
+	struct mdss_dsi_ctrl_pdata *ctrl_pdata;
+	bool tcon_clk_on_support;
+
+	pdata = ctl->panel_data;
+	ctrl_pdata = container_of(pdata, struct mdss_dsi_ctrl_pdata,
+						panel_data);
+	tcon_clk_on_support =
+		vdd->dtsi_data[ctrl_pdata->ndx].samsung_tcon_clk_on_support;
+#endif
 
 	/* Get both controllers in the correct order for dual displays */
 	mdss_mdp_get_split_display_ctls(&ctl, &sctl);
@@ -2039,6 +2100,35 @@ int mdss_mdp_cmd_reconfigure_splash_done(struct mdss_mdp_ctl *ctl,
 	clk_ctrl.state = MDSS_DSI_CLK_OFF;
 	clk_ctrl.client = DSI_CLK_REQ_MDP_CLIENT;
 
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	if (tcon_clk_on_support) {
+		/* In case of tcon_clk_on_support, like ANAPASS,
+		 * it should keep HS clock mode during display on.
+		 * Skip to disable clock and configure op mode
+		 * that be called in clock off and on sequence.
+		 */
+		if (sctx && sctx->ctl && sctx->ctl->panel_data) { /* then slave */
+			struct mdss_panel_data *spdata = sctx->ctl->panel_data;
+			mdss_dsi_op_mode_config(spdata->panel_info.mipi.mode,
+					spdata);
+		}
+
+		mdss_dsi_op_mode_config(pdata->panel_info.mipi.mode, pdata);
+	} else {
+		if (sctx) { /* then slave */
+			u32 flags = CTL_INTF_EVENT_FLAG_SKIP_BROADCAST;
+
+			if (sctx->pingpong_split_slave)
+				flags |= CTL_INTF_EVENT_FLAG_SLAVE_INTF;
+
+			mdss_mdp_ctl_intf_event(sctx->ctl, MDSS_EVENT_PANEL_CLK_CTRL,
+						(void *)&clk_ctrl, flags);
+		}
+
+		mdss_mdp_ctl_intf_event(ctl, MDSS_EVENT_PANEL_CLK_CTRL,
+				(void *)&clk_ctrl, CTL_INTF_EVENT_FLAG_SKIP_BROADCAST);
+	}
+#else
 	if (sctx) { /* then slave */
 		u32 flags = CTL_INTF_EVENT_FLAG_SKIP_BROADCAST;
 
@@ -2051,6 +2141,7 @@ int mdss_mdp_cmd_reconfigure_splash_done(struct mdss_mdp_ctl *ctl,
 
 	mdss_mdp_ctl_intf_event(ctl, MDSS_EVENT_PANEL_CLK_CTRL,
 		(void *)&clk_ctrl, CTL_INTF_EVENT_FLAG_SKIP_BROADCAST);
+#endif
 
 	pdata->panel_info.cont_splash_enabled = 0;
 	if (sctl)
@@ -2154,6 +2245,10 @@ static int mdss_mdp_cmd_wait4pingpong(struct mdss_mdp_ctl *ctl, void *arg)
 				__func__,
 				ctl->num, rc, ctx->pp_timeout_report_cnt,
 				atomic_read(&ctx->koff_cnt));
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+		SS_XLOG(ctx->pp_timeout_report_cnt);
+		inc_dpui_u32_field(DPUI_KEY_QCT_PPTO, 1);
+#endif
 
 		/* enable TE irq to check if it is coming from the panel */
 		te_irq = gpio_to_irq(pdata->panel_te_gpio);
@@ -2169,14 +2264,31 @@ static int mdss_mdp_cmd_wait4pingpong(struct mdss_mdp_ctl *ctl, void *arg)
 			MDSS_XLOG(0xbac);
 			mdss_fb_report_panel_dead(ctl->mfd);
 		} else if (ctx->pp_timeout_report_cnt == 0) {
+#if defined(CONFIG_SAMSUNG_PRODUCT_SHIP)
 			MDSS_XLOG(0xbad);
+			MDSS_XLOG_TOUT_HANDLER("mdp", "dsi0_ctrl", "dsi0_phy",
+				"dsi1_ctrl", "dsi1_phy", "vbif", "vbif_nrt",
+				"dbg_bus", "vbif_dbg_bus",
+				"dsi_dbg_bus");
+#else
+			MDSS_XLOG(0xbad);
+#endif
 		} else if (ctx->pp_timeout_report_cnt == MAX_RECOVERY_TRIALS) {
 			MDSS_XLOG(0xbad2);
+#if defined(CONFIG_SAMSUNG_PRODUCT_SHIP)
+			MDSS_XLOG_TOUT_HANDLER("mdp", "dsi0_ctrl", "dsi0_phy",
+				"dsi1_ctrl", "dsi1_phy", "vbif", "vbif_nrt",
+				"dbg_bus", "vbif_dbg_bus",
+				"dsi_dbg_bus");
+			mdss_mdp_ctl_intf_event(ctl, MDSS_SAMSUNG_EVENT_PANEL_RECOVERY,
+				NULL, CTL_INTF_EVENT_FLAG_SKIP_BROADCAST);
+#else
 			MDSS_XLOG_TOUT_HANDLER("mdp", "dsi0_ctrl", "dsi0_phy",
 				"dsi1_ctrl", "dsi1_phy", "vbif", "vbif_nrt",
 				"dbg_bus", "vbif_dbg_bus",
 				"dsi_dbg_bus", "panic");
 			mdss_fb_report_panel_dead(ctl->mfd);
+#endif
 		}
 
 		/* disable te irq */
@@ -2306,6 +2418,9 @@ static int mdss_mdp_cmd_panel_on(struct mdss_mdp_ctl *ctl,
 {
 	struct mdss_mdp_cmd_ctx *ctx, *sctx = NULL;
 	int rc = 0;
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	struct samsung_display_driver_data *vdd = samsung_get_vdd();
+#endif
 
 	ctx = (struct mdss_mdp_cmd_ctx *) ctl->intf_ctx[MASTER_CTX];
 	if (!ctx) {
@@ -2322,6 +2437,10 @@ static int mdss_mdp_cmd_panel_on(struct mdss_mdp_ctl *ctl,
 
 	if (!__mdss_mdp_cmd_is_panel_power_on_interactive(ctx)) {
 		if (ctl->pending_mode_switch != SWITCH_RESOLUTION) {
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+			if (vdd->support_hall_ic)
+				mutex_lock(&vdd->vdd_hall_ic_lock); /* HALL IC switching */
+#endif
 			rc = mdss_mdp_ctl_intf_event(ctl, MDSS_EVENT_LINK_READY,
 					NULL, CTL_INTF_EVENT_FLAG_DEFAULT);
 			WARN(rc, "intf %d link ready error (%d)\n",
@@ -2336,6 +2455,10 @@ static int mdss_mdp_cmd_panel_on(struct mdss_mdp_ctl *ctl,
 					NULL, CTL_INTF_EVENT_FLAG_DEFAULT);
 			WARN(rc, "intf %d panel on error (%d)\n",
 					ctl->intf_num, rc);
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+			if (vdd->support_hall_ic)
+				mutex_unlock(&vdd->vdd_hall_ic_lock); /* HALL IC switching */
+#endif
 
 		}
 
@@ -2976,6 +3099,11 @@ static void __mdss_mdp_kickoff(struct mdss_mdp_ctl *ctl,
 		if (pinfo && pinfo->mdp_koff_thshold)
 			spin_unlock(&ctx->ctlstart_lock);
 	}
+
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	LCD_DEBUG("ctx->autorefresh_state : %d\n", ctx->autorefresh_state);
+#endif
+
 }
 
 int mdss_mdp_cmd_wait4_vsync(struct mdss_mdp_ctl *ctl)
@@ -3030,6 +3158,10 @@ static int mdss_mdp_cmd_kickoff(struct mdss_mdp_ctl *ctl, void *arg)
 	struct mdss_mdp_ctl *sctl = NULL, *mctl = ctl;
 	struct mdss_mdp_cmd_ctx *ctx, *sctx = NULL;
 	struct mdss_data_type *mdata = mdss_mdp_get_mdata();
+
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	struct samsung_display_driver_data *vdd = samsung_get_vdd();
+#endif
 
 	ctx = (struct mdss_mdp_cmd_ctx *) ctl->intf_ctx[MASTER_CTX];
 	if (!ctx) {
@@ -3097,6 +3229,33 @@ static int mdss_mdp_cmd_kickoff(struct mdss_mdp_ctl *ctl, void *arg)
 		mctl = mdss_mdp_get_main_ctl(ctl);
 	mdss_mdp_cmd_dsc_reconfig(mctl);
 
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	/* send recovery pck before sending image date (for ESD recovery) */
+	mdss_mdp_ctl_intf_event(ctl, MDSS_SAMSUNG_EVENT_PANEL_ESD_RECOVERY,
+		NULL, CTL_INTF_EVENT_FLAG_SKIP_BROADCAST);
+
+	/*
+		MULTI_RESOLUTION START
+		Note : MULTI_RESOLUTION cmd & 2c image data has to be sent with exclusive_tx mode
+			to prevent late 2C situation (2C should be sent in VFP period).
+			MULTI_RESOLUTION END has to be invoked to terminate exclusive_tx mode later.
+	*/
+	if (vdd->multires_stat.prev_mode != vdd->multires_stat.curr_mode) {
+		/*
+			PPS & SCALE data update at VBP period by panel side.
+			To make sync up with video data & PPS & SCALE,
+			These parameters are updated at middle of frame.
+		*/
+		atomic_inc(&ctx->rdptr_cnt);
+		mdss_mdp_setup_vsync(ctx, true);
+		mdss_mdp_cmd_wait4readptr(ctx);
+		mdss_mdp_setup_vsync(ctx, false);
+		usleep_range(1000, 1000);
+		mdss_mdp_ctl_intf_event(ctl, MDSS_SAMSUNG_EVENT_MULTI_RESOLUTION_START,
+			NULL, CTL_INTF_EVENT_FLAG_DEFAULT);
+	}
+#endif
+
 	mdss_mdp_cmd_set_partial_roi(ctl);
 
 	/*
@@ -3155,6 +3314,25 @@ static int mdss_mdp_cmd_kickoff(struct mdss_mdp_ctl *ctl, void *arg)
 
 	mb(); /* make sure everything is written before enable */
 	mutex_unlock(&ctx->autorefresh_lock);
+
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+		/*
+			MULTI_RESOLUTION END
+			Note : MULTI_RESOLUTION cmd & 2c image data has to be sent with exclusive_tx mode
+				to prevent late 2C situation (2C should be sent in VFP period).
+				MULTI_RESOLUTION END has to be invoked to terminate exclusive_tx mode after pp_done.
+		*/
+		flush_work(&ctx->pp_done_work);
+
+		if (vdd->multires_stat.prev_mode != vdd->multires_stat.curr_mode) {
+			if (ctl->ops.wait_pingpong) {
+				pr_info("%s : wait until first pp_done after resolution changed\n", __func__);
+				mdss_mdp_display_wait4pingpong(ctl, false);
+			}
+			mdss_mdp_ctl_intf_event(ctl, MDSS_SAMSUNG_EVENT_MULTI_RESOLUTION_END,
+				NULL, CTL_INTF_EVENT_FLAG_DEFAULT);
+		}
+#endif
 
 	MDSS_XLOG(ctl->num, ctx->current_pp_num,
 		sctx ? sctx->current_pp_num : -1, atomic_read(&ctx->koff_cnt));
@@ -3318,14 +3496,35 @@ static int mdss_mdp_cmd_stop_sub(struct mdss_mdp_ctl *ctl,
 	struct mdss_mdp_vsync_handler *tmp, *handle;
 	int session;
 
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	int i = 0;
+#endif
+
 	ctx = (struct mdss_mdp_cmd_ctx *) ctl->intf_ctx[MASTER_CTX];
 	if (!ctx) {
 		pr_err("invalid ctx\n");
 		return -ENODEV;
 	}
 
+#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+	/*		case 02656806
+			This is for debugging from Mark.Kim
+	*/
+	list_for_each_entry_safe(handle, tmp, &ctx->vsync_handlers, list) {
+		mdss_mdp_cmd_remove_vsync_handler(ctl, handle);
+
+		i++;
+		if (i==20) {
+			MDSS_XLOG(0xbad9);
+			MDSS_XLOG_TOUT_HANDLER("mdp", "dsi0_ctrl", "dsi0_phy",
+				"dsi1_ctrl", "dsi1_phy", "vbif", "vbif_nrt",
+				"dbg_bus", "vbif_dbg_bus", "panic");
+		}
+	}
+#else
 	list_for_each_entry_safe(handle, tmp, &ctx->vsync_handlers, list)
 		mdss_mdp_cmd_remove_vsync_handler(ctl, handle);
+#endif
 	if (mdss_mdp_is_lineptr_supported(ctl))
 		mdss_mdp_cmd_lineptr_ctrl(ctl, false);
 	MDSS_XLOG(ctl->num, atomic_read(&ctx->koff_cnt), XLOG_FUNC_ENTRY);
