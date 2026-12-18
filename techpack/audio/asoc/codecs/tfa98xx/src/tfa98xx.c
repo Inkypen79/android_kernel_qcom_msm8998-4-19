@@ -2250,7 +2250,16 @@ static void tfa98xx_monitor(struct work_struct *work)
 	/* Check for tap-detection - bypass monitor if it is active */
 	if (!tfa98xx->input) {
 		mutex_lock(&tfa98xx->dsp_lock);
-		error = tfa_status(tfa98xx->tfa);	
+		/*
+		 * gts4l runs its TFA9896s "boosting only", with the CoolFlux
+		 * DSP bypassed. ACS then stays set because the DSP is never
+		 * started, and treating that as a crashed DSP cold-starts
+		 * every amplifier each 5 s (audible stutter). Samsung's
+		 * driver never recovered TFA9896s from the monitor; only
+		 * check the DSP when it is enabled.
+		 */
+		if (tfa_cf_enabled(tfa98xx->tfa))
+			error = tfa_status(tfa98xx->tfa);
 		mutex_unlock(&tfa98xx->dsp_lock);
 		if (error == Tfa98xx_Error_DSP_not_running) {
 			if (tfa98xx->dsp_init == TFA98XX_DSP_INIT_DONE) {
