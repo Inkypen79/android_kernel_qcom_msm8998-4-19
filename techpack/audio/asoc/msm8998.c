@@ -4769,6 +4769,18 @@ static int msm_tdm_snd_hw_params(struct snd_pcm_substream *substream,
 			goto end;
 		}
 	}
+
+	/*
+	 * Run the TDM bit clock at the rate the slot layout needs. Without
+	 * this the AFE uses qcom,msm-cpudai-tdm-clk-rate from the device
+	 * tree (1.536 MHz), far too slow for 8 x 32-bit slots. Samsung's
+	 * 4.4 driver sets it here the same way.
+	 */
+	ret = snd_soc_dai_set_sysclk(cpu_dai, 0,
+				     params_rate(params) * slot_width * slots,
+				     SND_SOC_CLOCK_OUT);
+	if (ret < 0)
+		pr_err("%s: failed to set tdm clk, err:%d\n", __func__, ret);
 end:
 	return ret;
 }

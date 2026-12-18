@@ -599,6 +599,22 @@
 			<&sec_tfa98xx_36>, <&sec_tfa98xx_37>;
 };
 
+/*
+ * The TFA9896 amplifiers are fed from Tertiary TDM on GPIO 75-78. As on
+ * Samsung's 4.4 device tree, mux those pins to ter_mi2s when the TDM DAI
+ * probes (the pin groups' drive strength is set in the gts4l pinctrl
+ * file); without this they stay plain GPIOs and the amps get no clock
+ * or data.
+ */
+&tdm_tert_rx {
+	pinctrl-names = "default", "sleep";
+	pinctrl-0 = <&tert_mi2s_active &tert_mi2s_sd0_active
+		     &tert_mi2s_sd1_active>;
+	pinctrl-1 = <&tert_mi2s_sleep &tert_mi2s_sd0_sleep
+		     &tert_mi2s_sd1_sleep>;
+	qcom,msm-cpudai-tdm-clk-rate = <3072000>;
+};
+
 &wcd934x_cdc {
 	qcom,cdc-micbias2-mv = <2700>;
 	qcom,cdc-dmic-sample-rate = <2400000>;
