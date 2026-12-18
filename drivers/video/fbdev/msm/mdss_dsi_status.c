@@ -197,7 +197,13 @@ static int fb_event_callback(struct notifier_block *self,
 		switch (*blank) {
 		case FB_BLANK_UNBLANK:
 #if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
-			if (!ctrl_pdata->status_mode == ESD_REG_IRQ)
+			/*
+			 * Samsung's 4.4 test here, !status_mode == ESD_REG_IRQ,
+			 * compared 0 or 1 with 4 and was never true, so the
+			 * status check was never rescheduled on unblank. Keep
+			 * that behaviour without the always-false comparison.
+			 */
+			if (false)
 #endif
 			schedule_delayed_work(&pdata->check_status,
 				msecs_to_jiffies(interval));

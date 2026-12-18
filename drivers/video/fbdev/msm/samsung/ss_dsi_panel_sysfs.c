@@ -370,7 +370,7 @@ static ssize_t tuning_store(struct device *dev,
 static ssize_t mdss_samsung_disp_cell_id_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 50;
+	enum { string_size = 50 };
 	char temp[string_size];
 	int *cell_id;
 	int ndx;
@@ -417,7 +417,7 @@ static ssize_t mdss_samsung_disp_cell_id_show(struct device *dev,
 static ssize_t mdss_samsung_disp_cell_id2_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 50;
+	enum { string_size = 50 };
 	char temp[string_size];
 	int *cell_id;
 	int ndx;
@@ -464,7 +464,7 @@ static ssize_t mdss_samsung_disp_cell_id2_show(struct device *dev,
 static ssize_t mdss_samsung_disp_octa_id_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 50;
+	enum { string_size = 50 };
 	char temp[string_size];
 	int *octa_id;
 	int ndx;
@@ -536,7 +536,7 @@ static ssize_t mdss_samsung_disp_octa_id_show(struct device *dev,
 static ssize_t mdss_samsung_disp_octa_id2_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 50;
+	enum { string_size = 50 };
 	char temp[string_size];
 	int *octa_id;
 	int ndx;
@@ -608,7 +608,7 @@ static ssize_t mdss_samsung_disp_octa_id2_show(struct device *dev,
 static ssize_t mdss_samsung_disp_lcdtype_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 100;
+	enum { string_size = 100 };
 	char temp[string_size];
 	int ndx;
 	struct samsung_display_driver_data *vdd =
@@ -644,7 +644,7 @@ static ssize_t mdss_samsung_disp_lcdtype_show(struct device *dev,
 static ssize_t mdss_samsung_disp_lcdtype2_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 100;
+	enum { string_size = 100 };
 	char temp[string_size];
 	int ndx;
 	struct samsung_display_driver_data *vdd =
@@ -680,7 +680,7 @@ static ssize_t mdss_samsung_disp_lcdtype2_show(struct device *dev,
 static ssize_t mdss_samsung_disp_windowtype_show(struct device *dev,
 		struct device_attribute *attr, char *buf)
 {
-	static int string_size = 15;
+	enum { string_size = 15 };
 	char temp[string_size];
 	int id, id1, id2, id3;
 	struct samsung_display_driver_data *vdd =
@@ -714,7 +714,7 @@ static ssize_t mdss_samsung_disp_windowtype_show(struct device *dev,
 static ssize_t mdss_samsung_disp_manufacture_date_show(struct device *dev,
 		struct device_attribute *attr, char *buf)
 {
-	static int string_size = 30;
+	enum { string_size = 30 };
 	char temp[string_size];
 	int date;
 	struct samsung_display_driver_data *vdd =
@@ -738,7 +738,7 @@ static ssize_t mdss_samsung_disp_manufacture_date_show(struct device *dev,
 static ssize_t mdss_samsung_disp_manufacture_code_show(struct device *dev,
 		struct device_attribute *attr, char *buf)
 {
-	static int string_size = 30;
+	enum { string_size = 30 };
 	char temp[string_size];
 	int *ddi_id;
 	struct samsung_display_driver_data *vdd =
@@ -1719,7 +1719,7 @@ end:
 static ssize_t mipi_samsung_dsc_crc_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 10;
+	enum { string_size = 10 };
 	char temp[string_size];
 	struct samsung_display_driver_data *vdd =
 		(struct samsung_display_driver_data *)dev_get_drvdata(dev);
@@ -1756,7 +1756,7 @@ static ssize_t mipi_samsung_dsc_crc_show(struct device *dev,
 static ssize_t mipi_samsung_poc_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 20;
+	enum { string_size = 20 };
 	static char check_sum[5] = {0,};
 	static char EB_value[4] = {0,};
 
@@ -2252,7 +2252,7 @@ end:
 static ssize_t mdss_samsung_disp_SVC_OCTA_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 50;
+	enum { string_size = 50 };
 	char temp[string_size];
 	int *cell_id;
 	struct samsung_display_driver_data *vdd =
@@ -2288,7 +2288,7 @@ static ssize_t mdss_samsung_disp_SVC_OCTA_show(struct device *dev,
 static ssize_t mdss_samsung_disp_SVC_OCTA2_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 50;
+	enum { string_size = 50 };
 	char temp[string_size];
 	int *cell_id;
 	struct samsung_display_driver_data *vdd =
@@ -2324,7 +2324,7 @@ static ssize_t mdss_samsung_disp_SVC_OCTA2_show(struct device *dev,
 static ssize_t mdss_samsung_disp_SVC_OCTA_CHIPID_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 50;
+	enum { string_size = 50 };
 	char temp[string_size];
 	int *octa_id;
 	int site, rework, poc, max_brightness;
@@ -2392,7 +2392,7 @@ static ssize_t mdss_samsung_disp_SVC_OCTA_CHIPID_show(struct device *dev,
 static ssize_t mdss_samsung_disp_SVC_OCTA2_CHIPID_show(struct device *dev,
 			struct device_attribute *attr, char *buf)
 {
-	static int string_size = 50;
+	enum { string_size = 50 };
 	char temp[string_size];
 	int *octa_id;
 	int site, rework, poc, max_brightness;
