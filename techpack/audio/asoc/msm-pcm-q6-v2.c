@@ -2203,10 +2203,18 @@ static int msm_pcm_channel_mixer_cfg_ctl_put(struct snd_kcontrol *kcontrol,
 
 	mutex_lock(&pdata->lock);
 	if (substream->ref_count <= 0) {
-		pr_err_ratelimited("%s: substream ref_count:%d invalid\n",
-				__func__, substream->ref_count);
+		/*
+		 * No open stream: just cache the configuration, it is applied
+		 * at adm_open. The HAL may set it at any time (gts4l programs
+		 * the speaker upmix on rotation changes), as the 4.4 driver
+		 * allowed; rejecting it here lost the setting.
+		 */
+		chmixer_pspd->override_out_ch_map = false;
+		chmixer_pspd->override_in_ch_map = false;
+		msm_pcm_routing_set_channel_mixer_cfg(fe_id, session_type,
+						      chmixer_pspd);
 		mutex_unlock(&pdata->lock);
-		return -EINVAL;
+		return 0;
 	}
 	prtd = substream->runtime ? substream->runtime->private_data : NULL;
 	if (chmixer_pspd->enable && prtd) {
