@@ -72,7 +72,7 @@
 #define WCN_CDC_SLIM_TX_CH_MAX 3
 
 #define TDM_CHANNEL_MAX 8
-#define TDM_SLOT_OFFSET_MAX 8
+#define TDM_SLOT_OFFSET_MAX 32
 
 #define MSM_HIFI_ON 1
 
@@ -305,16 +305,52 @@ static struct dev_config tdm_tx_cfg[TDM_INTERFACE_MAX][TDM_PORT_MAX] = {
 	}
 };
 
-/*TDM default offset currently only supporting TDM_RX_0 and TDM_TX_0 */
-static unsigned int tdm_slot_offset[TDM_PORT_MAX][TDM_SLOT_OFFSET_MAX] = {
-	{0, 4, 8, 12, 16, 20, 24, 28},/* TX_0 | RX_0 */
-	{AFE_SLOT_MAPPING_OFFSET_INVALID},/* TX_1 | RX_1 */
-	{AFE_SLOT_MAPPING_OFFSET_INVALID},/* TX_2 | RX_2 */
-	{AFE_SLOT_MAPPING_OFFSET_INVALID},/* TX_3 | RX_3 */
-	{AFE_SLOT_MAPPING_OFFSET_INVALID},/* TX_4 | RX_4 */
-	{AFE_SLOT_MAPPING_OFFSET_INVALID},/* TX_5 | RX_5 */
-	{AFE_SLOT_MAPPING_OFFSET_INVALID},/* TX_6 | RX_6 */
-	{AFE_SLOT_MAPPING_OFFSET_INVALID},/* TX_7 | RX_7 */
+/*
+ * Slot layout per TDM interface and slot offsets per port, settable with
+ * the "<IF>_TDM SlotNumber", "<IF>_TDM SlotWidth" and
+ * "<IF>_TDM_{RX,TX}_n SlotMapping" controls as on Samsung's 4.4 machine
+ * driver (its audio HAL sets them for the Tertiary TDM speaker amps).
+ * Defaults keep the previous layout: 8 x 32-bit slots, RX_0/TX_0 on
+ * byte offsets 0..28.
+ */
+struct tdm_slot_cfg {
+	u32 width;
+	u32 num;
+};
+
+static struct tdm_slot_cfg tdm_slot[TDM_INTERFACE_MAX] = {
+	{32, 8}, /* PRI TDM */
+	{32, 8}, /* SEC TDM */
+	{32, 8}, /* TERT TDM */
+	{32, 8}, /* QUAT TDM */
+};
+
+#define TDM_SLOT_OFFSETS_DEFAULT {					\
+	{0, 4, 8, 12, 16, 20, 24, 28,					\
+	 AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_0 | TX_0 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_1 | TX_1 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_2 | TX_2 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_3 | TX_3 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_4 | TX_4 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_5 | TX_5 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_6 | TX_6 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_7 | TX_7 */	\
+}
+
+static unsigned int
+tdm_rx_slot_offset[TDM_INTERFACE_MAX][TDM_PORT_MAX][TDM_SLOT_OFFSET_MAX] = {
+	TDM_SLOT_OFFSETS_DEFAULT, /* PRI TDM */
+	TDM_SLOT_OFFSETS_DEFAULT, /* SEC TDM */
+	TDM_SLOT_OFFSETS_DEFAULT, /* TERT TDM */
+	TDM_SLOT_OFFSETS_DEFAULT, /* QUAT TDM */
+};
+
+static unsigned int
+tdm_tx_slot_offset[TDM_INTERFACE_MAX][TDM_PORT_MAX][TDM_SLOT_OFFSET_MAX] = {
+	TDM_SLOT_OFFSETS_DEFAULT, /* PRI TDM */
+	TDM_SLOT_OFFSETS_DEFAULT, /* SEC TDM */
+	TDM_SLOT_OFFSETS_DEFAULT, /* TERT TDM */
+	TDM_SLOT_OFFSETS_DEFAULT, /* QUAT TDM */
 };
 
 /* Default configuration of slimbus channels */
@@ -469,6 +505,11 @@ static SOC_ENUM_SINGLE_EXT_DECL(usb_tx_sample_rate, usb_sample_rate_text);
 static SOC_ENUM_SINGLE_EXT_DECL(ext_disp_rx_sample_rate,
 				ext_disp_sample_rate_text);
 static SOC_ENUM_SINGLE_EXT_DECL(tdm_tx_chs, tdm_ch_text);
+static const char *const tdm_slot_num_text[] = {"One", "Two", "Four",
+	"Eight", "Sixteen", "ThirtyTwo"};
+static const char *const tdm_slot_width_text[] = {"16", "24", "32"};
+static SOC_ENUM_SINGLE_EXT_DECL(tdm_slot_num, tdm_slot_num_text);
+static SOC_ENUM_SINGLE_EXT_DECL(tdm_slot_width, tdm_slot_width_text);
 static SOC_ENUM_SINGLE_EXT_DECL(tdm_tx_format, tdm_bit_format_text);
 static SOC_ENUM_SINGLE_EXT_DECL(tdm_tx_sample_rate, tdm_sample_rate_text);
 static SOC_ENUM_SINGLE_EXT_DECL(tdm_rx_chs, tdm_ch_text);
@@ -2074,6 +2115,147 @@ static int tdm_tx_ch_put(struct snd_kcontrol *kcontrol,
 	return ret;
 }
 
+static int tdm_get_mode(struct snd_kcontrol *kcontrol)
+{
+	if (strnstr(kcontrol->id.name, "PRI_TDM", sizeof(kcontrol->id.name)))
+		return TDM_PRI;
+	if (strnstr(kcontrol->id.name, "SEC_TDM", sizeof(kcontrol->id.name)))
+		return TDM_SEC;
+	if (strnstr(kcontrol->id.name, "TERT_TDM", sizeof(kcontrol->id.name)))
+		return TDM_TERT;
+	if (strnstr(kcontrol->id.name, "QUAT_TDM", sizeof(kcontrol->id.name)))
+		return TDM_QUAT;
+	pr_err("%s: unsupported mode in: %s\n", __func__, kcontrol->id.name);
+	return -EINVAL;
+}
+
+static const unsigned int tdm_slot_nums[] = {1, 2, 4, 8, 16, 32};
+static const unsigned int tdm_slot_widths[] = {16, 24, 32};
+
+static int tdm_slot_num_get(struct snd_kcontrol *kcontrol,
+			    struct snd_ctl_elem_value *ucontrol)
+{
+	int mode = tdm_get_mode(kcontrol);
+	int i;
+
+	if (mode < 0)
+		return mode;
+	ucontrol->value.enumerated.item[0] = ARRAY_SIZE(tdm_slot_nums) - 1;
+	for (i = 0; i < ARRAY_SIZE(tdm_slot_nums); i++)
+		if (tdm_slot[mode].num == tdm_slot_nums[i])
+			ucontrol->value.enumerated.item[0] = i;
+	return 0;
+}
+
+static int tdm_slot_num_put(struct snd_kcontrol *kcontrol,
+			    struct snd_ctl_elem_value *ucontrol)
+{
+	int mode = tdm_get_mode(kcontrol);
+	unsigned int item = ucontrol->value.enumerated.item[0];
+
+	if (mode < 0)
+		return mode;
+	tdm_slot[mode].num = item < ARRAY_SIZE(tdm_slot_nums) ?
+			     tdm_slot_nums[item] : 8;
+	pr_debug("%s: mode = %d, slots = %d\n", __func__, mode,
+		 tdm_slot[mode].num);
+	return 0;
+}
+
+static int tdm_slot_width_get(struct snd_kcontrol *kcontrol,
+			      struct snd_ctl_elem_value *ucontrol)
+{
+	int mode = tdm_get_mode(kcontrol);
+	int i;
+
+	if (mode < 0)
+		return mode;
+	ucontrol->value.enumerated.item[0] = ARRAY_SIZE(tdm_slot_widths) - 1;
+	for (i = 0; i < ARRAY_SIZE(tdm_slot_widths); i++)
+		if (tdm_slot[mode].width == tdm_slot_widths[i])
+			ucontrol->value.enumerated.item[0] = i;
+	return 0;
+}
+
+static int tdm_slot_width_put(struct snd_kcontrol *kcontrol,
+			      struct snd_ctl_elem_value *ucontrol)
+{
+	int mode = tdm_get_mode(kcontrol);
+	unsigned int item = ucontrol->value.enumerated.item[0];
+
+	if (mode < 0)
+		return mode;
+	tdm_slot[mode].width = item < ARRAY_SIZE(tdm_slot_widths) ?
+			       tdm_slot_widths[item] : 32;
+	pr_debug("%s: mode = %d, slot width = %d\n", __func__, mode,
+		 tdm_slot[mode].width);
+	return 0;
+}
+
+static unsigned int *tdm_slot_mapping(struct snd_kcontrol *kcontrol, bool rx)
+{
+	struct tdm_port port;
+
+	if (tdm_get_port_idx(kcontrol, &port) ||
+	    port.mode >= TDM_INTERFACE_MAX || port.channel >= TDM_PORT_MAX) {
+		pr_err("%s: unsupported control: %s\n", __func__,
+		       kcontrol->id.name);
+		return NULL;
+	}
+	return rx ? tdm_rx_slot_offset[port.mode][port.channel] :
+		    tdm_tx_slot_offset[port.mode][port.channel];
+}
+
+static int tdm_slot_mapping_get(struct snd_kcontrol *kcontrol,
+				struct snd_ctl_elem_value *ucontrol, bool rx)
+{
+	unsigned int *slot_offset = tdm_slot_mapping(kcontrol, rx);
+	int i;
+
+	if (!slot_offset)
+		return -EINVAL;
+	for (i = 0; i < TDM_SLOT_OFFSET_MAX; i++)
+		ucontrol->value.integer.value[i] = slot_offset[i];
+	return 0;
+}
+
+static int tdm_slot_mapping_put(struct snd_kcontrol *kcontrol,
+				struct snd_ctl_elem_value *ucontrol, bool rx)
+{
+	unsigned int *slot_offset = tdm_slot_mapping(kcontrol, rx);
+	int i;
+
+	if (!slot_offset)
+		return -EINVAL;
+	for (i = 0; i < TDM_SLOT_OFFSET_MAX; i++)
+		slot_offset[i] = ucontrol->value.integer.value[i];
+	return 0;
+}
+
+static int tdm_rx_slot_mapping_get(struct snd_kcontrol *kcontrol,
+				   struct snd_ctl_elem_value *ucontrol)
+{
+	return tdm_slot_mapping_get(kcontrol, ucontrol, true);
+}
+
+static int tdm_rx_slot_mapping_put(struct snd_kcontrol *kcontrol,
+				   struct snd_ctl_elem_value *ucontrol)
+{
+	return tdm_slot_mapping_put(kcontrol, ucontrol, true);
+}
+
+static int tdm_tx_slot_mapping_get(struct snd_kcontrol *kcontrol,
+				   struct snd_ctl_elem_value *ucontrol)
+{
+	return tdm_slot_mapping_get(kcontrol, ucontrol, false);
+}
+
+static int tdm_tx_slot_mapping_put(struct snd_kcontrol *kcontrol,
+				   struct snd_ctl_elem_value *ucontrol)
+{
+	return tdm_slot_mapping_put(kcontrol, ucontrol, false);
+}
+
 static int aux_pcm_get_port_idx(struct snd_kcontrol *kcontrol)
 {
 	int idx;
@@ -2726,6 +2908,214 @@ static const struct snd_kcontrol_new msm_snd_controls[] = {
 	SOC_ENUM_EXT("QUAT_TDM_TX_0 Channels", tdm_tx_chs,
 			tdm_tx_ch_get,
 			tdm_tx_ch_put),
+	SOC_ENUM_EXT("PRI_TDM SlotNumber", tdm_slot_num,
+			tdm_slot_num_get, tdm_slot_num_put),
+	SOC_ENUM_EXT("PRI_TDM SlotWidth", tdm_slot_width,
+			tdm_slot_width_get, tdm_slot_width_put),
+	SOC_ENUM_EXT("SEC_TDM SlotNumber", tdm_slot_num,
+			tdm_slot_num_get, tdm_slot_num_put),
+	SOC_ENUM_EXT("SEC_TDM SlotWidth", tdm_slot_width,
+			tdm_slot_width_get, tdm_slot_width_put),
+	SOC_ENUM_EXT("TERT_TDM SlotNumber", tdm_slot_num,
+			tdm_slot_num_get, tdm_slot_num_put),
+	SOC_ENUM_EXT("TERT_TDM SlotWidth", tdm_slot_width,
+			tdm_slot_width_get, tdm_slot_width_put),
+	SOC_ENUM_EXT("QUAT_TDM SlotNumber", tdm_slot_num,
+			tdm_slot_num_get, tdm_slot_num_put),
+	SOC_ENUM_EXT("QUAT_TDM SlotWidth", tdm_slot_width,
+			tdm_slot_width_get, tdm_slot_width_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_RX_0 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_RX_1 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_RX_2 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_RX_3 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_RX_4 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_RX_5 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_RX_6 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_RX_7 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_TX_0 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_TX_1 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_TX_2 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_TX_3 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_TX_4 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_TX_5 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_TX_6 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("PRI_TDM_TX_7 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_RX_0 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_RX_1 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_RX_2 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_RX_3 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_RX_4 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_RX_5 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_RX_6 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_RX_7 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_TX_0 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_TX_1 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_TX_2 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_TX_3 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_TX_4 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_TX_5 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_TX_6 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("SEC_TDM_TX_7 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_RX_0 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_RX_1 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_RX_2 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_RX_3 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_RX_4 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_RX_5 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_RX_6 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_RX_7 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_TX_0 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_TX_1 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_TX_2 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_TX_3 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_TX_4 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_TX_5 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_TX_6 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("TERT_TDM_TX_7 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_RX_0 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_RX_1 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_RX_2 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_RX_3 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_RX_4 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_RX_5 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_RX_6 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_RX_7 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_rx_slot_mapping_get, tdm_rx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_TX_0 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_TX_1 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_TX_2 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_TX_3 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_TX_4 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_TX_5 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_TX_6 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
+	SOC_SINGLE_MULTI_EXT("QUAT_TDM_TX_7 SlotMapping", SND_SOC_NOPM,
+		0, 0xFFFF, 0, TDM_SLOT_OFFSET_MAX,
+		tdm_tx_slot_mapping_get, tdm_tx_slot_mapping_put),
 	SOC_ENUM_EXT("PRIM_AUX_PCM_RX SampleRate", prim_aux_pcm_rx_sample_rate,
 			aux_pcm_rx_sample_rate_get,
 			aux_pcm_rx_sample_rate_put),
@@ -4622,22 +5012,47 @@ static struct snd_soc_ops msm_aux_pcm_be_ops = {
 	.shutdown = msm_aux_pcm_snd_shutdown,
 };
 
-static unsigned int tdm_param_set_slot_mask(u16 port_id, int slot_width,
-					    int slots)
+static int tdm_dai_to_intf(int dai_id)
+{
+	switch (dai_id) {
+	case AFE_PORT_ID_PRIMARY_TDM_RX:
+	case AFE_PORT_ID_PRIMARY_TDM_TX:
+		return TDM_PRI;
+	case AFE_PORT_ID_SECONDARY_TDM_RX:
+	case AFE_PORT_ID_SECONDARY_TDM_TX:
+		return TDM_SEC;
+	case AFE_PORT_ID_TERTIARY_TDM_RX:
+	case AFE_PORT_ID_TERTIARY_TDM_TX:
+		return TDM_TERT;
+	case AFE_PORT_ID_QUATERNARY_TDM_RX:
+	case AFE_PORT_ID_QUATERNARY_TDM_TX:
+		return TDM_QUAT;
+	default:
+		return -EINVAL;
+	}
+}
+
+/*
+ * As on Samsung's 4.4 driver: the active slots are the union of the slot
+ * offsets of every port of this direction on the interface.
+ */
+static unsigned int tdm_param_set_slot_mask(int intf, bool rx, int slot_width)
 {
 	unsigned int slot_mask = 0;
-	int i, j;
 	unsigned int *slot_offset;
+	unsigned int slot;
+	int i, j;
 
 	for (i = TDM_0; i < TDM_PORT_MAX; i++) {
-		slot_offset = tdm_slot_offset[i];
+		slot_offset = rx ? tdm_rx_slot_offset[intf][i] :
+				   tdm_tx_slot_offset[intf][i];
 
 		for (j = 0; j < TDM_SLOT_OFFSET_MAX; j++) {
-			if (slot_offset[j] != AFE_SLOT_MAPPING_OFFSET_INVALID)
-				slot_mask |=
-				(1 << ((slot_offset[j] * 8) / slot_width));
-			else
+			if (slot_offset[j] == AFE_SLOT_MAPPING_OFFSET_INVALID)
 				break;
+			slot = (slot_offset[j] * 8) / slot_width;
+			if (slot < 32)
+				slot_mask |= 1U << slot;
 		}
 	}
 
@@ -4649,8 +5064,9 @@ static int msm_tdm_snd_hw_params(struct snd_pcm_substream *substream,
 {
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
+	bool rx = substream->stream == SNDRV_PCM_STREAM_PLAYBACK;
 	int ret = 0;
-	int channels, slot_width, slots;
+	int channels, slot_width, slots, intf;
 	unsigned int slot_mask;
 	unsigned int *slot_offset;
 	int offset_channels = 0;
@@ -4659,63 +5075,49 @@ static int msm_tdm_snd_hw_params(struct snd_pcm_substream *substream,
 	pr_debug("%s: dai id = 0x%x\n", __func__, cpu_dai->id);
 
 	channels = params_channels(params);
-	switch (channels) {
-	case 1:
-	case 2:
-	case 3:
-	case 4:
-	case 5:
-	case 6:
-	case 7:
-	case 8:
-		switch (params_format(params)) {
-		case SNDRV_PCM_FORMAT_S32_LE:
-		case SNDRV_PCM_FORMAT_S24_LE:
-		case SNDRV_PCM_FORMAT_S16_LE:
-		/*
-		 * up to 8 channels HW config should
-		 * use 32 bit slot width for max support of
-		 * stream bit width. (slot_width > bit_width)
-		 */
-			slot_width = 32;
-			break;
-		default:
-			pr_err("%s: invalid param format 0x%x\n",
-				__func__, params_format(params));
-			return -EINVAL;
-		}
-		slots = 8;
-		slot_mask = tdm_param_set_slot_mask(cpu_dai->id,
-						    slot_width,
-						    slots);
-		if (!slot_mask) {
-			pr_err("%s: invalid slot_mask 0x%x\n",
-				__func__, slot_mask);
-			return -EINVAL;
-		}
-		break;
-	default:
-		pr_err("%s: invalid param channels %d\n",
-			__func__, channels);
+	if (channels < 1 || channels > TDM_SLOT_OFFSET_MAX) {
+		pr_err("%s: invalid param channels %d\n", __func__, channels);
 		return -EINVAL;
 	}
-	/* currently only supporting TDM_RX_0 and TDM_TX_0 */
-	switch (cpu_dai->id) {
-	case AFE_PORT_ID_PRIMARY_TDM_RX:
-	case AFE_PORT_ID_SECONDARY_TDM_RX:
-	case AFE_PORT_ID_TERTIARY_TDM_RX:
-	case AFE_PORT_ID_QUATERNARY_TDM_RX:
-	case AFE_PORT_ID_PRIMARY_TDM_TX:
-	case AFE_PORT_ID_SECONDARY_TDM_TX:
-	case AFE_PORT_ID_TERTIARY_TDM_TX:
-	case AFE_PORT_ID_QUATERNARY_TDM_TX:
-		slot_offset = tdm_slot_offset[TDM_0];
+
+	switch (params_format(params)) {
+	case SNDRV_PCM_FORMAT_S32_LE:
+	case SNDRV_PCM_FORMAT_S24_LE:
+	case SNDRV_PCM_FORMAT_S16_LE:
 		break;
 	default:
+		pr_err("%s: invalid param format 0x%x\n",
+			__func__, params_format(params));
+		return -EINVAL;
+	}
+
+	/* currently only supporting TDM_RX_0 and TDM_TX_0 */
+	intf = tdm_dai_to_intf(cpu_dai->id);
+	if (intf < 0) {
 		pr_err("%s: dai id 0x%x not supported\n",
 			__func__, cpu_dai->id);
 		return -EINVAL;
 	}
+
+	slots = tdm_slot[intf].num;
+	slot_width = tdm_slot[intf].width;
+	slot_offset = rx ? tdm_rx_slot_offset[intf][TDM_0] :
+			   tdm_tx_slot_offset[intf][TDM_0];
+
+	slot_mask = tdm_param_set_slot_mask(intf, rx, slot_width);
+	if (!rx) {
+		/* capture: use all slots when configured for a full frame */
+		if (slots == 32 && slot_width == 16)
+			slot_mask = 0xffffffff;
+		else if (slots == 16 && slot_width == 32)
+			slot_mask = 0xffff;
+	}
+	if (!slot_mask) {
+		pr_err("%s: invalid slot_mask 0x%x\n", __func__, slot_mask);
+		return -EINVAL;
+	}
+	pr_debug("%s: intf %d slots %d width %d mask 0x%x\n", __func__,
+		 intf, slots, slot_width, slot_mask);
 
 	for (i = 0; i < TDM_SLOT_OFFSET_MAX; i++) {
 		if (slot_offset[i] != AFE_SLOT_MAPPING_OFFSET_INVALID)
