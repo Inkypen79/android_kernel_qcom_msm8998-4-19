@@ -6300,3 +6300,14 @@ CONFIG_DEBUG_ALIGN_RODATA=y
 # CONFIG_ARM64_RELOC_TEST is not set
 # CONFIG_ARM64_STRICT_BREAK_BEFORE_MAKE is not set
 # CONFIG_CORESIGHT is not set
+
+#
+# Tech packages
+#
+
+#
+# Qualcomm ASoC additional codecs
+#
+# CONFIG_SND_SOC_DBMDX is not set
+# CONFIG_SND_SOC_TFA9896 is not set
+CONFIG_SND_SOC_TFA98XX=y
