@@ -238,6 +238,7 @@ struct msm_slim_ss {
 	enum msm_ctrl_state state;
 	struct work_struct dom_up;
 	enum msm_slim_dom dom_t;
+	bool enabled;	/* controller enabled for this DSP session */
 };
 
 struct msm_slim_pdata {

@@ -172,6 +172,21 @@ static int ngd_slim_qmi_new_server(struct qmi_handle *hdl,
 	qmi->svc_info.sq_port = service->port;
 	complete(&dev->qmi_up);
 
+	/*
+	 * Bring the controller up when the ADSP's SLIMbus service appears,
+	 * as the 4.4 driver did. Otherwise only the SSR/PDR notifier does
+	 * it: when the audio PD locator fails, the SSR notifier is only
+	 * registered after the ADSP has booted, its "after powerup" event is
+	 * missed and the controller (and every SLIMbus device) stays down.
+	 * ngd_dom_up() ignores the request if the controller is already up.
+	 */
+	if (!atomic_read(&dev->init_in_progress)) {
+		pm_stay_awake(dev->dev);
+		atomic_set(&dev->init_in_progress, 1);
+		atomic_set(&dev->ssr_in_progress, 0);
+		schedule_work(&dev->dsp.dom_up);
+	}
+
 	return 0;
 }
 
@@ -1720,6 +1735,7 @@ static void ngd_dom_down(struct msm_slim_ctrl *dev)
 
 	mutex_lock(&dev->ssr_lock);
 	ngd_slim_enable(dev, false);
+	dev->dsp.enabled = false;
 	/* device up should be called again after SSR */
 	list_for_each_entry(sbdev, &ctrl->devs, dev_list)
 		slim_report_absent(sbdev);
@@ -1738,9 +1754,18 @@ static void ngd_dom_up(struct work_struct *work)
 	wait_for_completion_interruptible(&dev->qmi_up);
 
 	mutex_lock(&dev->ssr_lock);
-	if (ngd_slim_enable(dev, true)) {
+	if (dev->dsp.enabled) {
+		/*
+		 * Both the QMI server and SSR/PDR events can request this.
+		 * The bring-up that is already running clears
+		 * init_in_progress and the wakeup source when it is done.
+		 */
+		SLIM_INFO(dev, "NGD already enabled, ignoring dom_up\n");
+	} else if (ngd_slim_enable(dev, true)) {
 		atomic_set(&dev->init_in_progress, 0);
 		pm_relax(dev->dev);
+	} else {
+		dev->dsp.enabled = true;
 	}
 	mutex_unlock(&dev->ssr_lock);
 }
