@@ -4793,6 +4793,25 @@ static struct snd_soc_ops msm_tdm_be_ops = {
 	.hw_params = msm_tdm_snd_hw_params
 };
 
+#if IS_ENABLED(CONFIG_SND_SOC_TFA98XX)
+/* Four NXP TFA9896 speaker amplifiers on i2c_11, fed by Tertiary TDM */
+static struct snd_soc_dai_link_component amp_tert_tdm[] = {
+	{
+		.name = "tfa98xx.11-0034",
+		.dai_name = "tfa98xx-aif-b-34",
+	}, {
+		.name = "tfa98xx.11-0035",
+		.dai_name = "tfa98xx-aif-b-35",
+	}, {
+		.name = "tfa98xx.11-0036",
+		.dai_name = "tfa98xx-aif-b-36",
+	}, {
+		.name = "tfa98xx.11-0037",
+		.dai_name = "tfa98xx-aif-b-37",
+	},
+};
+#endif
+
 /* Digital audio interface glue - connects codec <---> CPU */
 static struct snd_soc_dai_link msm_common_dai_links[] = {
 	/* FrontEnd DAI Links */
@@ -5821,8 +5840,13 @@ static struct snd_soc_dai_link msm_common_be_dai_links[] = {
 		.stream_name = "Tertiary TDM0 Playback",
 		.cpu_dai_name = "msm-dai-q6-tdm.36896",
 		.platform_name = "msm-pcm-routing",
+#if IS_ENABLED(CONFIG_SND_SOC_TFA98XX)
+		.codecs = amp_tert_tdm,
+		.num_codecs = ARRAY_SIZE(amp_tert_tdm),
+#else
 		.codec_name = "msm-stub-codec.1",
 		.codec_dai_name = "msm-stub-rx",
+#endif
 		.no_pcm = 1,
 		.dpcm_playback = 1,
 		.id = MSM_BACKEND_DAI_TERT_TDM_RX_0,
@@ -6667,6 +6691,59 @@ struct snd_soc_card snd_soc_card_tasha_msm = {
 	.late_probe	= msm_snd_card_late_probe,
 };
 
+#if IS_ENABLED(CONFIG_SND_SOC_TFA98XX)
+static const char * const nxp_amp_prefix[] = {
+	"SPKUR", "SPKUL", "SPKLR", "SPKLL",
+};
+
+/*
+ * Give each TFA9896 amplifier listed in qcom,nxp-amps its control name
+ * prefix (SPKUR, SPKUL, SPKLR, SPKLL), as Samsung's audio HAL expects.
+ */
+static int msm_init_nxp_amps(struct platform_device *pdev,
+			     struct snd_soc_card *card)
+{
+	struct snd_soc_codec_conf *conf;
+	int cnt, i;
+
+	cnt = of_count_phandle_with_args(pdev->dev.of_node,
+					 "qcom,nxp-amps", NULL);
+	if (cnt <= 0)
+		return 0;
+
+	if (card->num_configs) {
+		dev_err(&pdev->dev, "%s: codec_conf already set, ignoring qcom,nxp-amps\n",
+			__func__);
+		return 0;
+	}
+
+	if (cnt > ARRAY_SIZE(nxp_amp_prefix)) {
+		dev_warn(&pdev->dev, "%s: %d amps listed, using the first %zu\n",
+			 __func__, cnt, ARRAY_SIZE(nxp_amp_prefix));
+		cnt = ARRAY_SIZE(nxp_amp_prefix);
+	}
+
+	conf = devm_kcalloc(&pdev->dev, cnt, sizeof(*conf), GFP_KERNEL);
+	if (!conf)
+		return -ENOMEM;
+
+	for (i = 0; i < cnt; i++) {
+		conf[i].of_node = of_parse_phandle(pdev->dev.of_node,
+						   "qcom,nxp-amps", i);
+		if (!conf[i].of_node) {
+			dev_err(&pdev->dev, "%s: bad qcom,nxp-amps entry %d\n",
+				__func__, i);
+			return -EINVAL;
+		}
+		conf[i].name_prefix = nxp_amp_prefix[i];
+	}
+
+	card->codec_conf = conf;
+	card->num_configs = cnt;
+	return 0;
+}
+#endif
+
 struct snd_soc_card snd_soc_card_tavil_msm = {
 	.name		= "msm8998-tavil-snd-card",
 	.late_probe	= msm_snd_card_tavil_late_probe,
@@ -7444,6 +7521,12 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 	ret = msm_init_wsa_dev(pdev, card);
 	if (ret)
 		goto err;
+
+#if IS_ENABLED(CONFIG_SND_SOC_TFA98XX)
+	ret = msm_init_nxp_amps(pdev, card);
+	if (ret)
+		goto err;
+#endif
 
 	ret = devm_snd_soc_register_card(&pdev->dev, card);
 	if (ret == -EPROBE_DEFER) {
