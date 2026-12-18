@@ -954,8 +954,12 @@ static void mdss_panel_init(struct samsung_display_driver_data *vdd)
 	*/
 	vdd->auto_brightness_level = 12;
 
-	/* Enable panic on first pingpong timeout */
-	vdd->debug_data->panic_on_pptimeout = true;
+	/*
+	 * Enable panic on first pingpong timeout. debug_data only exists with
+	 * CONFIG_SEC_DEBUG (ss_dsi_panel_debug.c).
+	 */
+	if (vdd->debug_data)
+		vdd->debug_data->panic_on_pptimeout = true;
 
 	/* Set IRC init value */
 	vdd->irc_info.irc_enable_status = false;

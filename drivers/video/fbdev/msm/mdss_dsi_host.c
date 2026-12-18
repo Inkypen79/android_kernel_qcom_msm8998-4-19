@@ -1891,11 +1891,9 @@ static void print_cmd_desc(struct mdss_dsi_ctrl_pdata *ctrl,
 	if (IS_ERR_OR_NULL(vdd))
 		return;
 
-	if (!vdd->debug_data->print_cmds) {
-		LCD_DEBUG("print_cmds is disabled(%s)",
-				vdd->debug_data->print_cmds ? "enabled" : "disabled");
+	/* debug_data only exists with CONFIG_SEC_DEBUG */
+	if (!vdd->debug_data || !vdd->debug_data->print_cmds)
 		return;
-	}
 
 	for (j=0; j < cnt; j++) {
 		len = 0;
