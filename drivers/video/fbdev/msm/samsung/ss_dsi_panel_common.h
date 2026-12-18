@@ -69,9 +69,9 @@ Copyright (C) 2012, Samsung Electronics. All rights reserved.
 #include "ss_dpui_common.h"
 
 #include "ss_dsi_panel_sysfs.h"
-#include "ss_dsi_panel_debug.h"
 
 #if defined(CONFIG_SEC_DEBUG)
+#include "ss_dsi_panel_debug.h"
 #include <linux/qcom/sec_debug.h>
 #endif
 

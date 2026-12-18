@@ -2246,7 +2246,9 @@ static int mdss_mdp_cmd_wait4pingpong(struct mdss_mdp_ctl *ctl, void *arg)
 				ctl->num, rc, ctx->pp_timeout_report_cnt,
 				atomic_read(&ctx->koff_cnt));
 #if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+#if defined(CONFIG_SEC_DEBUG)
 		SS_XLOG(ctx->pp_timeout_report_cnt);
+#endif
 		inc_dpui_u32_field(DPUI_KEY_QCT_PPTO, 1);
 #endif
 

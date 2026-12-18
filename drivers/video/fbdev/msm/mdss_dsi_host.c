@@ -3275,7 +3275,9 @@ static int dsi_event_thread(void *data)
 							__func__);
 #if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
 			inc_dpui_u32_field(DPUI_KEY_QCT_DSIE, 1);
+#ifdef CONFIG_DISPLAY_USE_INFO
 			samsung_get_vdd()->dsi_errors = todo;
+#endif
 #endif
 			spin_lock_irqsave(&ctrl->mdp_lock, flag);
 			ctrl->mdp_busy = false;
@@ -3547,7 +3549,7 @@ irqreturn_t mdss_dsi_isr(int irq, void *ptr)
 
 	if (isr & DSI_INTR_ERROR) {
 		MDSS_XLOG(ctrl->ndx, ctrl->mdp_busy, isr, 0x97);
-#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+#if defined(CONFIG_SEC_DEBUG)
 		SS_XLOG(0xbad, isr);
 #endif
 		mdss_dsi_error(ctrl);

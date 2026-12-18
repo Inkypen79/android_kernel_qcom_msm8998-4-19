@@ -3113,7 +3113,7 @@ static int __mdss_fb_wait_for_fence_sub(struct msm_sync_pt_data *sync_pt_data,
 
 		ret = mdss_wait_sync_fence(fences[i], wait_ms);
 
-#if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
+#if 0 //defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
 		if (ret == -ETIME) {
 			struct sync_pt *pt = container_of(fences[i]->cbs[0].sync_pt, struct sync_pt, base);
 			struct sync_timeline *timeline = NULL;

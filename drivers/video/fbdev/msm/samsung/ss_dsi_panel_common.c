@@ -411,14 +411,18 @@ static int mdss_samsung_panel_recovery(struct mdss_dsi_ctrl_pdata *ctrl)
 	}
 
 	LCD_INFO("Panel Recovery, Trial Count = %d\n", vdd->panel_recovery_cnt);
+#if defined(CONFIG_SEC_DEBUG)
 	SS_XLOG(vdd->panel_recovery_cnt);
+#endif
 	inc_dpui_u32_field(DPUI_KEY_QCT_RCV_CNT, 1);
 
 	if (vdd->panel_recovery_cnt != MAX_PANEL_RECOVERY_TRIALS) {
 		mdss_fb_report_panel_dead(pstatus_data->mfd);
 		vdd->panel_recovery_cnt++;
 	} else {
+#if defined(CONFIG_SEC_DEBUG)
 		mdss_samsung_store_xlog_panic_dbg();
+#endif
 		panic("Panel Recovery Max");
 	}
 
@@ -542,10 +546,10 @@ void mdss_samsung_panel_init(struct device_node *np,
 	int loop;
 
 	ctrl_pdata->panel_data.panel_private = &vdd_data;
-
+#if defined(CONFIG_SEC_DEBUG)
 	if (mdss_sasmung_panel_debug_init(&vdd_data))
 		LCD_ERR("Fail to create debugfs\n");
-
+#endif
 	mutex_init(&vdd_data.vdd_lock);
 	/* To guarantee BLANK & UNBLANK mode change operation*/
 	mutex_init(&vdd_data.vdd_blank_unblank_lock);
@@ -1836,7 +1840,9 @@ int mdss_samsung_panel_on_post(struct mdss_panel_data *pdata)
 int mdss_samsung_panel_off_pre(struct mdss_panel_data *pdata)
 {
 	int ret = 0;
+#if defined(CONFIG_SEC_DEBUG)
 	int rddpm,rddsm,errfg,dsierror;
+#endif
 	struct mdss_dsi_ctrl_pdata *ctrl = NULL;
 	struct samsung_display_driver_data *vdd =
 			(struct samsung_display_driver_data *)pdata->panel_private;
@@ -1908,7 +1914,9 @@ int mdss_samsung_panel_off_post(struct mdss_panel_data *pdata)
 
 	vdd->samsung_first_blank = false;
 
+#if defined(CONFIG_SEC_DEBUG)
 	SS_XLOG(SS_XLOG_FINISH);
+#endif
 	return ret;
 }
 
@@ -3394,16 +3402,25 @@ void mdss_samsung_panel_pbaboot_config(struct device_node *np,
 			struct mdss_dsi_ctrl_pdata *ctrl)
 {
 	struct mdss_panel_info *pinfo = NULL;
+#if defined(CONFIG_SEC_DEBUG)
 	struct mdss_debug_data *mdd =
 		(struct mdss_debug_data *)((mdss_mdp_get_mdata())->debug_inf.debug_data);
+#endif
 	struct samsung_display_driver_data *vdd = NULL;
 	bool need_to_force_vidoe_mode = false;
 
-	if (IS_ERR_OR_NULL(ctrl) || IS_ERR_OR_NULL(mdd)) {
-		LCD_ERR("Invalid data ctrl : 0x%zx, mdd : 9x%zx\n",
-				(size_t)ctrl, (size_t)mdd);
+	if (IS_ERR_OR_NULL(ctrl)) {
+		LCD_ERR("Invalid data ctrl : 0x%zx\n",
+				(size_t)ctrl);
 		return;
 	}
+#if defined(CONFIG_SEC_DEBUG)
+	else if IS_ERR_OR_NULL(mdd)) {
+		LCD_ERR("Invalid data mdd : 9x%zx\n",
+				(size_t)mdd);
+		return;
+	}
+#endif
 
 	pinfo = &ctrl->panel_data.panel_info;
 	vdd = check_valid_ctrl(ctrl);
@@ -3452,7 +3469,9 @@ void mdss_samsung_panel_pbaboot_config(struct device_node *np,
 		ctrl->off_cmds.link_state = DSI_LP_MODE;
 
 		/* To avoid underrun panic*/
+#if defined(CONFIG_SEC_DEBUG)
 		mdd->logd.xlog_enable = 0;
+#endif
 		vdd->dtsi_data[ctrl->ndx].samsung_osc_te_fitting = false;
 	}
 }
