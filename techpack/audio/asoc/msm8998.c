@@ -321,7 +321,13 @@ struct tdm_slot_cfg {
 static struct tdm_slot_cfg tdm_slot[TDM_INTERFACE_MAX] = {
 	{32, 8}, /* PRI TDM */
 	{32, 8}, /* SEC TDM */
-	{32, 8}, /* TERT TDM */
+	/*
+	 * TERT TDM drives the four TFA9896 speaker amplifiers on gts4l. Their
+	 * TDM configuration (from the NXP container) is four 16-bit slots per
+	 * frame, one amplifier per slot, so run the bus as 4 x 16 bits
+	 * (3.072 MHz at 48 kHz).
+	 */
+	{16, 4}, /* TERT TDM */
 	{32, 8}, /* QUAT TDM */
 };
 
@@ -337,11 +343,22 @@ static struct tdm_slot_cfg tdm_slot[TDM_INTERFACE_MAX] = {
 	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_7 | TX_7 */	\
 }
 
+#define TDM_SLOT_OFFSETS_4X16 {					\
+	{0, 2, 4, 6, AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_0 | TX_0 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_1 | TX_1 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_2 | TX_2 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_3 | TX_3 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_4 | TX_4 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_5 | TX_5 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_6 | TX_6 */	\
+	{AFE_SLOT_MAPPING_OFFSET_INVALID},	/* RX_7 | TX_7 */	\
+}
+
 static unsigned int
 tdm_rx_slot_offset[TDM_INTERFACE_MAX][TDM_PORT_MAX][TDM_SLOT_OFFSET_MAX] = {
 	TDM_SLOT_OFFSETS_DEFAULT, /* PRI TDM */
 	TDM_SLOT_OFFSETS_DEFAULT, /* SEC TDM */
-	TDM_SLOT_OFFSETS_DEFAULT, /* TERT TDM */
+	TDM_SLOT_OFFSETS_4X16, /* TERT TDM: TFA9896 amplifiers */
 	TDM_SLOT_OFFSETS_DEFAULT, /* QUAT TDM */
 };
 
@@ -349,7 +366,7 @@ static unsigned int
 tdm_tx_slot_offset[TDM_INTERFACE_MAX][TDM_PORT_MAX][TDM_SLOT_OFFSET_MAX] = {
 	TDM_SLOT_OFFSETS_DEFAULT, /* PRI TDM */
 	TDM_SLOT_OFFSETS_DEFAULT, /* SEC TDM */
-	TDM_SLOT_OFFSETS_DEFAULT, /* TERT TDM */
+	TDM_SLOT_OFFSETS_4X16, /* TERT TDM: TFA9896 amplifiers */
 	TDM_SLOT_OFFSETS_DEFAULT, /* QUAT TDM */
 };
 
