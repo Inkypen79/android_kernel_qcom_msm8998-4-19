@@ -6711,11 +6711,19 @@ static int msm_init_nxp_amps(struct platform_device *pdev,
 	if (cnt <= 0)
 		return 0;
 
-	if (card->num_configs) {
-		dev_err(&pdev->dev, "%s: codec_conf already set, ignoring qcom,nxp-amps\n",
+	/*
+	 * The card is a static struct that survives deferred probes, so
+	 * card->codec_conf may still point at the devm array from an earlier
+	 * attempt, which has been freed. Only WSA881x speakers (aux devices)
+	 * own codec_conf otherwise; replace it unless they are in use.
+	 */
+	if (card->num_aux_devs) {
+		dev_err(&pdev->dev, "%s: WSA881x codec_conf in use, ignoring qcom,nxp-amps\n",
 			__func__);
 		return 0;
 	}
+	card->codec_conf = NULL;
+	card->num_configs = 0;
 
 	if (cnt > ARRAY_SIZE(nxp_amp_prefix)) {
 		dev_warn(&pdev->dev, "%s: %d amps listed, using the first %zu\n",
