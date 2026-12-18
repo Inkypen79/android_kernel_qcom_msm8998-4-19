@@ -2,4 +2,6 @@ menu "Qualcomm ASoC additional codecs"
 
 source "techpack/audio/asoc/codecs/dbmdx/Kconfig"
 
+source "techpack/audio/asoc/codecs/tfa98xx/Kconfig"
+
 endmenu
