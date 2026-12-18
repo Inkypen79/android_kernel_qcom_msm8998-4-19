@@ -20,6 +20,27 @@
 
 #if defined(CONFIG_FB_MSM_MDSS_SAMSUNG)
 #include "samsung/ss_dsi_panel_common.h"
+#include <linux/gpio.h>
+#include <linux/gpio/driver.h>
+
+/*
+ * Samsung selects the TE input by comparing the TE GPIO with 12. That
+ * worked on 4.4, where the TLMM chip started at GPIO 0; on 4.19 GPIO
+ * numbers are dynamic, so compare the pin number within its chip.
+ */
+static bool ss_te_is_tlmm_gpio12(struct mdss_dsi_ctrl_pdata *ctrl_pdata)
+{
+	struct gpio_desc *desc;
+	struct gpio_chip *chip;
+
+	if (!gpio_is_valid(ctrl_pdata->disp_te_gpio))
+		return false;
+	desc = gpio_to_desc(ctrl_pdata->disp_te_gpio);
+	chip = desc ? gpiod_to_chip(desc) : NULL;
+	if (!chip)
+		return false;
+	return ctrl_pdata->disp_te_gpio - chip->base == 12;
+}
 #endif
 
 #define MDSS_MDP_QSEED3_VER_DOWNSCALE_LIM 2
@@ -4322,7 +4343,7 @@ static void mdss_mdp_ctl_restore_sub(struct mdss_mdp_ctl *ctl)
 	// 0x2200 : Vsync external(GPIO_12)
 
 	ctrl_pdata = container_of(ctl->panel_data, struct mdss_dsi_ctrl_pdata, panel_data);
-	if (ctrl_pdata->disp_te_gpio == 12) {
+	if (ss_te_is_tlmm_gpio12(ctrl_pdata)) {
 		// ex) Dream project used primary vsync gpio as a GPIO_12.
 		writel_relaxed(0x02200, ctl->mdata->mdp_base +	MDSS_MDP_REG_VSYNC_SEL);
 	}
@@ -4448,7 +4469,7 @@ static int mdss_mdp_ctl_start_sub(struct mdss_mdp_ctl *ctl, bool handoff)
 	// 0x2200 : Vsync external(GPIO_12)
 
 	ctrl_pdata = container_of(ctl->panel_data, struct mdss_dsi_ctrl_pdata, panel_data);
-	if (ctrl_pdata->disp_te_gpio == 12) {
+	if (ss_te_is_tlmm_gpio12(ctrl_pdata)) {
 		// ex) Dream project used primary vsync gpio as a GPIO_12.
 		writel_relaxed(0x02200, ctl->mdata->mdp_base +	MDSS_MDP_REG_VSYNC_SEL);
 	}
