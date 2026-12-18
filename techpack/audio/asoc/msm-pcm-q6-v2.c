@@ -2207,10 +2207,9 @@ static int msm_pcm_channel_mixer_cfg_ctl_put(struct snd_kcontrol *kcontrol,
 		 * No open stream: just cache the configuration, it is applied
 		 * at adm_open. The HAL may set it at any time (gts4l programs
 		 * the speaker upmix on rotation changes), as the 4.4 driver
-		 * allowed; rejecting it here lost the setting.
+		 * allowed; rejecting it here lost the setting. Keep any
+		 * input/output channel maps the HAL set before this.
 		 */
-		chmixer_pspd->override_out_ch_map = false;
-		chmixer_pspd->override_in_ch_map = false;
 		msm_pcm_routing_set_channel_mixer_cfg(fe_id, session_type,
 						      chmixer_pspd);
 		mutex_unlock(&pdata->lock);
