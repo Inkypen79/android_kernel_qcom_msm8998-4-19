@@ -586,6 +586,17 @@
 	/delete-property/ qcom,hph-en1-gpio;
 	/delete-property/ qcom,usbc-analog-en1_gpio;
 	/delete-property/ qcom,usbc-analog-en2_n_gpio;
+
+	/* TFA9896 speaker amplifiers, see &i2c_11 */
+	asoc-codec = <&stub_codec>, <&ext_disp_audio_codec>,
+		     <&sec_tfa98xx_34>, <&sec_tfa98xx_35>,
+		     <&sec_tfa98xx_36>, <&sec_tfa98xx_37>;
+	asoc-codec-names = "msm-stub-codec.1",
+			   "msm-ext-disp-audio-codec-rx",
+			   "tfa98xx.11-0034", "tfa98xx.11-0035",
+			   "tfa98xx.11-0036", "tfa98xx.11-0037";
+	qcom,nxp-amps = <&sec_tfa98xx_34>, <&sec_tfa98xx_35>,
+			<&sec_tfa98xx_36>, <&sec_tfa98xx_37>;
 };
 
 &wcd934x_cdc {
