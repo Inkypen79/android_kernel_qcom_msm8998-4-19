@@ -68,7 +68,15 @@ long ion_legacy_cache_ioctl(unsigned int cmd, ion_user_handle_t handle,
 {
 	struct dma_buf *dmabuf;
 	enum dma_data_direction direction;
-	int buffer_fd = fd >= 0 ? fd : handle;
+	/*
+	 * Like the 4.4 msm ION driver, prefer the handle and only fall back
+	 * to the fd when no handle is given. Handles imported through the
+	 * legacy ION_IOC_IMPORT are the dma-buf fd itself here. The msm8998
+	 * gralloc fills in only the handle and leaves the fd field
+	 * uninitialised, so using the fd first looked up a random file and
+	 * failed with -EINVAL.
+	 */
+	int buffer_fd = handle > 0 ? handle : fd;
 	int ret;
 
 	switch (cmd) {
