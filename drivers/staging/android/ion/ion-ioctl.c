@@ -89,16 +89,36 @@ long ion_legacy_cache_ioctl(unsigned int cmd, ion_user_handle_t handle,
 	if (IS_ERR(dmabuf))
 		return PTR_ERR(dmabuf);
 
-	if (offset > dmabuf->size || length > dmabuf->size - offset) {
+	if (offset > dmabuf->size) {
 		ret = -EINVAL;
 		goto out;
 	}
+	if (length > dmabuf->size - offset)
+		length = dmabuf->size - offset;
 
-	ret = dma_buf_begin_cpu_access_partial(dmabuf, direction, offset,
-					       length);
-	if (!ret)
-		ret = dma_buf_end_cpu_access_partial(dmabuf, direction, offset,
-						     length);
+	/*
+	 * Legacy (4.4-era) gralloc flushes whole buffers on every CPU lock.
+	 * The partial cache ops only handle buffers with a single
+	 * scatterlist segment and fail with -EINVAL otherwise, which breaks
+	 * CPU access to system-heap buffers (e.g. the rotation screenshot
+	 * read through ImageReader, which kills system_server). Use the
+	 * whole-buffer ops for whole-buffer requests, and fall back to them
+	 * when a partial op cannot be done.
+	 */
+	if (offset == 0 && length == dmabuf->size) {
+		ret = -EINVAL;
+	} else {
+		ret = dma_buf_begin_cpu_access_partial(dmabuf, direction,
+						       offset, length);
+		if (!ret)
+			ret = dma_buf_end_cpu_access_partial(dmabuf, direction,
+							     offset, length);
+	}
+	if (ret == -EINVAL) {
+		ret = dma_buf_begin_cpu_access(dmabuf, direction);
+		if (!ret)
+			ret = dma_buf_end_cpu_access(dmabuf, direction);
+	}
 out:
 	dma_buf_put(dmabuf);
 	return ret;
