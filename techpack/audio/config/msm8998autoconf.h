@@ -30,7 +30,10 @@
 #define CONFIG_MSM_ADSP_LOADER 1
 #define CONFIG_REGMAP_SWR 1
 #define CONFIG_MSM_QDSP6_SSR 1
-#define CONFIG_MSM_QDSP6_PDR 1
+/*
+ * CONFIG_MSM_QDSP6_PDR is deliberately off: the MSM8998 ADSP firmware
+ * registers no avs/audio protection domain, so audio uses SSR directly.
+ */
 #define CONFIG_MSM_QDSP6_NOTIFIER 1
 #define CONFIG_SND_SOC_MSM_HOSTLESS_PCM 1
 #define CONFIG_SND_SOC_MSM_QDSP6V2_INTF 1
