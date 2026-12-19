@@ -21,6 +21,9 @@
 #include "msm_camera_io_util.h"
 #include "msm_camera_dt_util.h"
 #include "msm_cci.h"
+#if IS_ENABLED(CONFIG_SEC_LEDS_KTD2692)
+#include <linux/leds-ktd2692.h>
+#endif
 
 #undef CDBG
 #define CDBG(fmt, args...) pr_debug(fmt, ##args)
@@ -582,6 +585,10 @@ static int32_t msm_flash_prepare(
 	if (flash_ctrl->switch_trigger == NULL) {
 		if (flash_ctrl->platform_flash_init)
 			return ret;
+#if IS_ENABLED(CONFIG_SEC_LEDS_KTD2692)
+		/* Samsung: the KTD2692 has no PMIC regulator to prepare */
+		return ret;
+#endif
 		pr_err("%s:%d Invalid argument\n",
 				__func__, __LINE__);
 		return -EINVAL;
@@ -736,12 +743,20 @@ static int32_t msm_flash_config(struct msm_flash_ctrl_t *flash_ctrl,
 
 	switch (flash_data->cfg_type) {
 	case CFG_FLASH_INIT:
+#if IS_ENABLED(CONFIG_SEC_LEDS_KTD2692)
+		ktd2692_flash_on(FLASH_OFF);
+#endif
 		rc = msm_flash_init_prepare(flash_ctrl, flash_data);
 		break;
 	case CFG_FLASH_RELEASE:
 		if (flash_ctrl->flash_state != MSM_CAMERA_FLASH_RELEASE) {
+#if IS_ENABLED(CONFIG_SEC_LEDS_KTD2692)
+			ktd2692_flash_on(FLASH_OFF);
+			flash_ctrl->flash_state = MSM_CAMERA_FLASH_RELEASE;
+#else
 			rc = flash_ctrl->func_tbl->camera_flash_release(
 				flash_ctrl);
+#endif
 		} else {
 			CDBG(pr_fmt("Invalid state : %d\n"),
 				flash_ctrl->flash_state);
@@ -750,22 +765,34 @@ static int32_t msm_flash_config(struct msm_flash_ctrl_t *flash_ctrl,
 	case CFG_FLASH_OFF:
 		if ((flash_ctrl->flash_state != MSM_CAMERA_FLASH_RELEASE) &&
 			(flash_ctrl->flash_state != MSM_CAMERA_FLASH_OFF)) {
+#if IS_ENABLED(CONFIG_SEC_LEDS_KTD2692)
+			ktd2692_flash_on(FLASH_OFF);
+			flash_ctrl->flash_state = MSM_CAMERA_FLASH_OFF;
+#else
 			rc = flash_ctrl->func_tbl->camera_flash_off(
 				flash_ctrl, flash_data);
 			if (!rc)
 				flash_ctrl->flash_state = MSM_CAMERA_FLASH_OFF;
+#endif
 		} else {
 			CDBG(pr_fmt("Invalid state : %d\n"),
 				flash_ctrl->flash_state);
 		}
 		break;
 	case CFG_FLASH_LOW:
+	/* Samsung: torch (video light) is the KTD2692's movie mode too */
+	case CFG_FLASH_TORCH:
 		if ((flash_ctrl->flash_state == MSM_CAMERA_FLASH_OFF) ||
 			(flash_ctrl->flash_state == MSM_CAMERA_FLASH_INIT)) {
+#if IS_ENABLED(CONFIG_SEC_LEDS_KTD2692)
+			ktd2692_flash_on(TORCH_ON);
+			flash_ctrl->flash_state = MSM_CAMERA_FLASH_LOW;
+#else
 			rc = flash_ctrl->func_tbl->camera_flash_low(
 				flash_ctrl, flash_data);
 			if (!rc)
 				flash_ctrl->flash_state = MSM_CAMERA_FLASH_LOW;
+#endif
 		} else {
 			CDBG(pr_fmt("Invalid state : %d\n"),
 				flash_ctrl->flash_state);
@@ -774,10 +801,15 @@ static int32_t msm_flash_config(struct msm_flash_ctrl_t *flash_ctrl,
 	case CFG_FLASH_HIGH:
 		if ((flash_ctrl->flash_state == MSM_CAMERA_FLASH_OFF) ||
 			(flash_ctrl->flash_state == MSM_CAMERA_FLASH_INIT)) {
+#if IS_ENABLED(CONFIG_SEC_LEDS_KTD2692)
+			ktd2692_flash_on(FLASH_ON);
+			flash_ctrl->flash_state = MSM_CAMERA_FLASH_HIGH;
+#else
 			rc = flash_ctrl->func_tbl->camera_flash_high(
 				flash_ctrl, flash_data);
 			if (!rc)
 				flash_ctrl->flash_state = MSM_CAMERA_FLASH_HIGH;
+#endif
 		} else {
 			CDBG(pr_fmt("Invalid state : %d\n"),
 				flash_ctrl->flash_state);
@@ -1191,6 +1223,7 @@ static long msm_flash_subdev_do_ioctl(
 		case CFG_FLASH_OFF:
 		case CFG_FLASH_LOW:
 		case CFG_FLASH_HIGH:
+		case CFG_FLASH_TORCH:
 			flash_data.cfg.settings = compat_ptr(u32->cfg.settings);
 			break;
 		case CFG_FLASH_INIT:

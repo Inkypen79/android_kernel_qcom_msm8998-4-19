@@ -179,11 +179,17 @@ int ktd2692_write_data_iris(unsigned data)
 }
 
 EXPORT_SYMBOL_GPL(ktd2692_write_data);
-void ktd2692_flash_on(unsigned data)
+void ktd2692_flash_on(unsigned int data)
 {
 	int ret;
 	unsigned long flags = 0;
 	struct pinctrl *pinctrl;
+
+	/* The camera flash driver can be called before (or without) probe */
+	if (!global_ktd2692data) {
+		pr_err("%s: KTD2692 not probed\n", __func__);
+		return;
+	}
 	if(data == FLASH_OFF){
 		ret = gpio_request(global_ktd2692data->flash_control, "ktd2692_led_control");
 		if (ret) {
@@ -465,8 +471,11 @@ static int ktd2692_remove(struct platform_device *pdev)
 #else
 	device_remove_file(flash_dev, &dev_attr_rear_flash);
 #endif
-	device_destroy(camera_class, 0);
-	class_destroy(camera_class);
+	/*
+	 * camera_class belongs to the camera driver, and its rear/front
+	 * devices also have devt 0, so only drop our own flash device.
+	 */
+	device_unregister(flash_dev);
 
 	return 0;
 }

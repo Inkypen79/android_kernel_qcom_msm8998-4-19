@@ -1,9 +1,15 @@
 config SEC_LEDS_KTD2692
-	tristate "LED support for KTD2692 flash LED controller"
-	depends on LEDS_CLASS_FLASH && OF
+	bool "Samsung KTD2692 camera flash LED driver"
+	depends on MSMB_CAMERA && OF
 	depends on GPIOLIB || COMPILE_TEST
 	help
-	  This option enables support for KTD2692 LED flash connected
-	  through ExpressWire interface, with Samsung additions.
+	  This option enables Samsung's driver for the KTD2692 flash LED
+	  controller connected through the ExpressWire interface, as used
+	  for the rear camera flash on the Galaxy Tab S4. It adds
+	  /sys/class/camera/flash/rear_flash (the torch) and is driven by
+	  the camera_v2 flash driver for preflash and flash. It is built in
+	  because the camera flash driver calls it directly.
+
+	  This is not the mainline LEDS_KTD2692 (LED flash class) driver.
 
 	  Say Y to enable this driver.

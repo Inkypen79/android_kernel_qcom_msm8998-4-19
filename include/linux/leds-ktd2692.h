@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /*
  * leds-ir-ktd2692.h - Flash-led driver for KTD 2692
  *
@@ -51,8 +52,8 @@
 #define KTD2692_ADDR_MOVIE_FLASHMODE_CONTROL	0xA0
 
 #define T_H_LB		5		/* us */
-#define T_L_LB		T_H_LB*16	/* us */
-#define T_H_HB		T_L_HB*16	/* us */
+#define T_L_LB		(T_H_LB*16)	/* us */
+#define T_H_HB		(T_L_HB*16)	/* us */
 #define T_L_HB		5		/* us */
 #define T_SOD		15		/* us */
 #define T_EOD_L		4		/* us */
@@ -158,9 +159,12 @@ struct ktd2692_platform_data {
 };
 
 enum flash_control {
-       FLASH_OFF, 
-       FLASH_ON,
-       TORCH_ON,
+	FLASH_OFF,
+	FLASH_ON,
+	TORCH_ON,
 };
 
-#endif
+/* Called by the camera flash driver (msm_flash) */
+void ktd2692_flash_on(unsigned int data);
+
+#endif /* __LEDS_KTD2692_H__ */
