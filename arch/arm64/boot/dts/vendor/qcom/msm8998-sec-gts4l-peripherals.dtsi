@@ -1116,3 +1116,27 @@
 		i2c23 = &sec_i2c_23;
 	};
 };
+
+/*
+ * Samsung runs the CSIPHY timer at 269.33 MHz (the generic msm8998 camera
+ * DT uses 200 MHz). The MIPI settle counts in the gts4l sensor libraries
+ * are counted in timer clock cycles and tuned for this rate; at 200 MHz
+ * the settle window is about 35% too long and the PHY misses the start
+ * of the high-speed bursts, so no frames reach CSID.
+ */
+&soc {
+	qcom,csiphy@ca34000 {
+		qcom,clock-rates = <0 0 0 0 0 0 274290000 0 0 269333333 0 0
+			274290000 0>;
+	};
+
+	qcom,csiphy@ca35000 {
+		qcom,clock-rates = <0 0 0 0 0 0 274290000 0 0 269333333 0 0
+			274290000 0>;
+	};
+
+	qcom,csiphy@ca36000 {
+		qcom,clock-rates = <0 0 0 0 0 0 274290000 0 0 269333333 0 0
+			274290000 0>;
+	};
+};
