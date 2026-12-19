@@ -1488,6 +1488,19 @@ static int msm_cam_sensor_handle_reg_gpio(int seq_val,
 		pr_err("ERR:%s: Input Parameters are not proper\n", __func__);
 		return -EINVAL;
 	}
+
+	/*
+	 * Samsung: gts4l power sequences switch the camera GPIOs with
+	 * explicit sensor_gpio steps, and Samsung's kernel never drives
+	 * them from regulator steps (TEMP_8996_N), so don't either.
+	 */
+	if (IS_ENABLED(CONFIG_SEC_GTS4LLTE_PROJECT))
+		return 0;
+
+	/* Devices without camera GPIOs (e.g. the EEPROMs) have no table */
+	if (!gconf->gpio_num_info)
+		return 0;
+
 	CDBG("%s: %d Seq val: %d, config: %d", __func__, __LINE__,
 		seq_val, val);
 
