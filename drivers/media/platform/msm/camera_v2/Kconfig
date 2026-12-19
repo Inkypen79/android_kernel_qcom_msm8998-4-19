@@ -278,3 +278,10 @@ config MSM_SEC_CCI_DEBUG
 	help
 	  Enables simulation of secure camera for Secure CCI Realy
 	  debugging.
+
+config SENSOR_RETENTION
+	bool "Samsung sensor retention mode support"
+	depends on MSMB_CAMERA
+	help
+	  Accept the CFG_SET_SENSOR_RETENTION command used by Samsung's
+	  camera blobs to put the sensor into retention mode.

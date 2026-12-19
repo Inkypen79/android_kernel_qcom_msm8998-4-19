@@ -1680,3 +1680,21 @@ int msm_camera_power_down(struct msm_camera_power_ctrl_t *ctrl,
 	CDBG("%s exit\n", __func__);
 	return 0;
 }
+
+/*
+ * Samsung: per-module firmware/calibration check result ('N' not checked,
+ * 'F' failed), one character per enum check_fw entry. Samsung's driver
+ * wrote it through its own sysfs file from kernel space; keep the state
+ * here instead. The camera sysfs code reports it as rear_fwcheck.
+ */
+char fw_crc[10] = "NN\n";
+
+int msm_camera_fw_check(const char read_fw_crc, uint8_t index)
+{
+	if (index >= sizeof(fw_crc) - 2)
+		return -EINVAL;
+	fw_crc[index] = read_fw_crc;
+	CDBG("%s: index: %d, read_fw_crc: %c, fw_crc: %s\n", __func__,
+		index, read_fw_crc, fw_crc);
+	return 0;
+}

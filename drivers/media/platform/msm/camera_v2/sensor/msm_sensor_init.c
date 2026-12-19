@@ -18,6 +18,21 @@
 #include "msm_sensor_driver.h"
 #include "msm_sensor.h"
 #include "msm_sd.h"
+#include "eeprom/msm_eeprom.h"
+
+/*
+ * Samsung: module calibration and identification data read from the
+ * camera EEPROMs by msm_eeprom.c, for the camera sysfs nodes.
+ */
+int rear_af_cal[FROM_REAR_AF_CAL_SIZE + 1];
+uint32_t front_af_cal_pan;
+uint32_t front_af_cal_macro;
+char rear_sensor_id[FROM_SENSOR_ID_SIZE + 1];
+char front_sensor_id[FROM_SENSOR_ID_SIZE + 1];
+char rear_mtf_exif[FROM_MTF_SIZE + 1];
+char front_mtf_exif[FROM_MTF_SIZE + 1];
+uint8_t rear_module_id[FROM_MODULE_ID_SIZE + 1];
+uint8_t front_module_id[FROM_MODULE_ID_SIZE + 1];
 
 /* Logging macro */
 #undef CDBG

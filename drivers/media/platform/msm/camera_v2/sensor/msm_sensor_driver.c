@@ -26,6 +26,18 @@
 
 #define SENSOR_MAX_MOUNTANGLE (360)
 
+#if defined (CONFIG_CAMERA_SYSFS_V2)
+extern char rear_cam_info[200];		//camera_info
+extern char front_cam_info[200];	//camera_info
+#if defined(CONFIG_SAMSUNG_MULTI_CAMERA)
+extern char rear2_cam_info[200];	//camera_info
+#endif
+#if defined(CONFIG_SAMSUNG_SECURE_CAMERA)
+extern char iris_cam_info[200];	//camera_info
+#endif
+#endif
+
+
 static struct v4l2_file_operations msm_sensor_v4l2_subdev_fops;
 static int32_t msm_sensor_driver_platform_probe(struct platform_device *pdev);
 
@@ -94,7 +106,6 @@ static int32_t msm_sensor_driver_create_i2c_v4l_subdev
 			return rc;
 		}
 	}
-
 	CDBG("%s rc %d session_id %d\n", __func__, rc, session_id);
 	snprintf(s_ctrl->msm_sd.sd.name,
 		sizeof(s_ctrl->msm_sd.sd.name), "%s",
@@ -137,7 +148,6 @@ static int32_t msm_sensor_driver_create_v4l_subdev
 			return rc;
 		}
 	}
-
 	CDBG("rc %d session_id %d", rc, session_id);
 	s_ctrl->sensordata->sensor_info->session_id = session_id;
 
@@ -387,6 +397,55 @@ static int32_t msm_sensor_fill_ois_subdevid_by_name(
 	return rc;
 }
 
+#if defined(CONFIG_SAMSUNG_APERTURE)
+static int32_t msm_sensor_fill_aperture_subdevid_by_name(
+				struct msm_sensor_ctrl_t *s_ctrl)
+{
+	int32_t rc = 0;
+	struct device_node *src_node = NULL;
+	uint32_t val = 0, aperture_name_len;
+	int32_t *aperture_subdev_id;
+	struct  msm_sensor_info_t *sensor_info;
+	struct device_node *of_node = s_ctrl->of_node;
+
+	if (!s_ctrl->sensordata->aperture_name || !of_node)
+		return -EINVAL;
+
+	aperture_name_len = strlen(s_ctrl->sensordata->aperture_name);
+	if (aperture_name_len >= MAX_SENSOR_NAME)
+		return -EINVAL;
+
+	sensor_info = s_ctrl->sensordata->sensor_info;
+	aperture_subdev_id = &sensor_info->subdev_id[SUB_MODULE_APERTURE];
+	/*
+	 * string for ois name is valid, set sudev id to -1
+	 * and try to found new id
+	 */
+	*aperture_subdev_id = -1;
+
+	if (0 == aperture_name_len)
+		return 0;
+
+	src_node = of_parse_phandle(of_node, "qcom,aperture-src", 0);
+	if (!src_node) {
+		CDBG("%s:%d src_node NULL\n", __func__, __LINE__);
+	} else {
+		rc = of_property_read_u32(src_node, "cell-index", &val);
+		CDBG("%s qcom,aperture cell index %d, rc %d\n", __func__,
+			val, rc);
+		if (rc < 0) {
+			pr_err("%s failed %d\n", __func__, __LINE__);
+			return -EINVAL;
+		}
+		*aperture_subdev_id = val;
+		of_node_put(src_node);
+		src_node = NULL;
+	}
+
+	return rc;
+}
+#endif
+
 static int32_t msm_sensor_fill_slave_info_init_params(
 	struct msm_camera_sensor_slave_info *slave_info,
 	struct msm_sensor_info_t *sensor_info)
@@ -397,9 +456,12 @@ static int32_t msm_sensor_fill_slave_info_init_params(
 		return -EINVAL;
 
 	sensor_init_params = &slave_info->sensor_init_params;
-	if (sensor_init_params->position != INVALID_CAMERA_B)
+	if (INVALID_CAMERA_B != sensor_init_params->position) {
 		sensor_info->position =
 			sensor_init_params->position;
+		CDBG("position : from(%d) -> to(%d)\n",
+			sensor_init_params->position, sensor_info->position);
+	}
 
 	if (sensor_init_params->sensor_mount_angle < SENSOR_MAX_MOUNTANGLE) {
 		sensor_info->sensor_mount_angle =
@@ -650,6 +712,13 @@ static int32_t msm_sensor_get_power_settings(void *setting,
 		pr_err("failed\n");
 		return -EINVAL;
 	}
+
+	power_info->num_shared_gpios = slave_info->num_shared_gpios;
+	if (slave_info->num_shared_gpios > 0) {
+		memcpy(power_info->shared_gpios, slave_info->shared_gpios,
+		    sizeof(slave_info->shared_gpios));
+	}
+	power_info->sensor_name = slave_info->sensor_name;
 	return rc;
 }
 
@@ -687,24 +756,6 @@ static void msm_sensor_fill_sensor_info(struct msm_sensor_ctrl_t *s_ctrl,
 		s_ctrl->sensordata->sensor_info->position;
 
 	strlcpy(entity_name, s_ctrl->msm_sd.sd.entity.name, MAX_SENSOR_NAME);
-}
-
-/* static function definition */
-static int32_t msm_sensor_driver_is_special_support(
-	struct msm_sensor_ctrl_t *s_ctrl,
-	char *sensor_name)
-{
-	int32_t rc = 0, i = 0;
-	struct msm_camera_sensor_board_info *sensordata = s_ctrl->sensordata;
-
-	for (i = 0; i < sensordata->special_support_size; i++) {
-		if (!strcmp(sensordata->special_support_sensors[i],
-						 sensor_name)) {
-			rc = TRUE;
-			break;
-		}
-	}
-	return rc;
 }
 
 /* static function definition */
@@ -762,7 +813,10 @@ int32_t msm_sensor_driver_probe(void *setting,
 
 		strlcpy(slave_info->flash_name, slave_info32->flash_name,
 			sizeof(slave_info->flash_name));
-
+#if defined(CONFIG_SAMSUNG_APERTURE)
+        strlcpy(slave_info->aperture_name, slave_info32->aperture_name,
+            sizeof(slave_info->aperture_name));
+#endif
 		slave_info->addr_type = slave_info32->addr_type;
 		slave_info->camera_id = slave_info32->camera_id;
 
@@ -787,12 +841,18 @@ int32_t msm_sensor_driver_probe(void *setting,
 			(compat_ptr(
 			slave_info32->power_setting_array.power_setting));
 
+		slave_info->is_init_params_valid =
+			slave_info32->is_init_params_valid;
+		slave_info->num_shared_gpios =
+			slave_info32->num_shared_gpios;
+		if (slave_info32->num_shared_gpios > 0) {
+			memcpy(slave_info->shared_gpios, slave_info32->shared_gpios,
+			    sizeof(slave_info32->shared_gpios));
+		}
 		slave_info->sensor_init_params =
 			slave_info32->sensor_init_params;
 		slave_info->output_format =
 			slave_info32->output_format;
-		slave_info->bypass_video_node_creation =
-			!!slave_info32->bypass_video_node_creation;
 		kfree(slave_info32);
 	} else
 #endif
@@ -803,21 +863,6 @@ int32_t msm_sensor_driver_probe(void *setting,
 			rc = -EFAULT;
 			goto free_slave_info;
 		}
-	}
-
-	if (strlen(slave_info->sensor_name) >= MAX_SENSOR_NAME ||
-		strlen(slave_info->eeprom_name) >= MAX_SENSOR_NAME ||
-		strlen(slave_info->actuator_name) >= MAX_SENSOR_NAME ||
-		strlen(slave_info->ois_name) >= MAX_SENSOR_NAME) {
-		pr_err("failed: name len greater than 32.\n");
-		pr_err("sensor name len:%zu, eeprom name len: %zu.\n",
-			strlen(slave_info->sensor_name),
-			strlen(slave_info->eeprom_name));
-		pr_err("actuator name len: %zu, ois name len:%zu.\n",
-			strlen(slave_info->actuator_name),
-			strlen(slave_info->ois_name));
-		rc = -EINVAL;
-		goto free_slave_info;
 	}
 
 	/* Print slave info */
@@ -831,12 +876,14 @@ int32_t msm_sensor_driver_probe(void *setting,
 	CDBG("power up size %d power down size %d\n",
 		slave_info->power_setting_array.size,
 		slave_info->power_setting_array.size_down);
-	CDBG("position %d",
-		slave_info->sensor_init_params.position);
-	CDBG("mount %d",
-		slave_info->sensor_init_params.sensor_mount_angle);
-	CDBG("bypass video node creation %d",
-		slave_info->bypass_video_node_creation);
+
+	if (slave_info->is_init_params_valid) {
+		CDBG("position %d",
+			slave_info->sensor_init_params.position);
+		CDBG("mount %d",
+			slave_info->sensor_init_params.sensor_mount_angle);
+	}
+
 	/* Validate camera id */
 	if (slave_info->camera_id >= MAX_CAMERAS) {
 		pr_err("failed: invalid camera id %d max %d\n",
@@ -855,16 +902,6 @@ int32_t msm_sensor_driver_probe(void *setting,
 	}
 
 	CDBG("s_ctrl[%d] %pK", slave_info->camera_id, s_ctrl);
-
-	if (s_ctrl->sensordata->special_support_size > 0) {
-		if (!msm_sensor_driver_is_special_support(s_ctrl,
-			slave_info->sensor_name)) {
-			pr_err("%s:%s is not support on this board\n",
-				__func__, slave_info->sensor_name);
-			rc = 0;
-			goto free_slave_info;
-		}
-	}
 
 	if (s_ctrl->is_probe_succeed == 1) {
 		/*
@@ -975,6 +1012,9 @@ CSID_TG:
 	s_ctrl->sensordata->actuator_name = slave_info->actuator_name;
 	s_ctrl->sensordata->ois_name = slave_info->ois_name;
 	s_ctrl->sensordata->flash_name = slave_info->flash_name;
+#if defined(CONFIG_SAMSUNG_APERTURE)
+	s_ctrl->sensordata->aperture_name = slave_info->aperture_name;
+#endif
 	/*
 	 * Update eeporm subdevice Id by input eeprom name
 	 */
@@ -991,12 +1031,19 @@ CSID_TG:
 		pr_err("%s failed %d\n", __func__, __LINE__);
 		goto free_camera_info;
 	}
+
 	rc = msm_sensor_fill_ois_subdevid_by_name(s_ctrl);
 	if (rc < 0) {
 		pr_err("%s failed %d\n", __func__, __LINE__);
 		goto free_camera_info;
 	}
-
+#if defined(CONFIG_SAMSUNG_APERTURE)
+	rc = msm_sensor_fill_aperture_subdevid_by_name(s_ctrl);
+	if (rc < 0) {
+		pr_err("%s failed %d\n", __func__, __LINE__);
+		goto free_camera_info;
+	}
+#endif
 	rc = msm_sensor_fill_flash_subdevid_by_name(s_ctrl);
 	if (rc < 0) {
 		pr_err("%s failed %d\n", __func__, __LINE__);
@@ -1012,8 +1059,13 @@ CSID_TG:
 
 	pr_err("%s probe succeeded\n", slave_info->sensor_name);
 
-	s_ctrl->bypass_video_node_creation =
-		slave_info->bypass_video_node_creation;
+	/*
+	 * Update the subdevice id of flash-src based on availability in kernel.
+	 */
+	if (strlen(slave_info->flash_name) == 0) {
+		s_ctrl->sensordata->sensor_info->
+			subdev_id[SUB_MODULE_LED_FLASH] = -1;
+	}
 
 	/*
 	 * Create /dev/videoX node, comment for now until dummy /dev/videoX
@@ -1052,6 +1104,11 @@ CSID_TG:
 		((s_ctrl->sensordata->sensor_info->sensor_mount_angle / 90) <<
 		8);
 
+	CDBG("Check position : %d cam is %s\n", slave_info->camera_id,
+		(mount_pos & (0x1 << 16)) ? "FRONT":"BACK");
+	CDBG("Check aux position : %d cam is %s\n", slave_info->camera_id,
+		(mount_pos & (0x1 << 24)) ? "AUX":"NONE");
+
 	s_ctrl->msm_sd.sd.entity.flags = mount_pos | MEDIA_ENT_FL_DEFAULT;
 
 	/*Save sensor info*/
@@ -1080,7 +1137,7 @@ static int32_t msm_sensor_driver_get_dt_data(struct msm_sensor_ctrl_t *s_ctrl)
 	int32_t                              rc = 0, i = 0;
 	struct msm_camera_sensor_board_info *sensordata = NULL;
 	struct device_node                  *of_node = s_ctrl->of_node;
-	uint32_t	cell_id;
+	uint32_t cell_id;
 
 	s_ctrl->sensordata = kzalloc(sizeof(*sensordata), GFP_KERNEL);
 	if (!s_ctrl->sensordata)
@@ -1221,6 +1278,41 @@ static int32_t msm_sensor_driver_get_dt_data(struct msm_sensor_ctrl_t *s_ctrl)
 	CDBG("%s qcom,mclk-23880000 = %d\n", __func__,
 		s_ctrl->set_mclk_23880000);
 
+#if defined (CONFIG_CAMERA_SYSFS_V2)
+	/* camera information */
+	if (cell_id == 0) {
+		rc = msm_camera_get_dt_camera_info(of_node, rear_cam_info);
+		if (rc < 0) {
+			pr_err("failed: msm_camera_get_dt_camera_info for rear rc %d", rc);
+			goto FREE_VREG_DATA;
+		}
+	}
+	else if (cell_id == 1){
+		rc = msm_camera_get_dt_camera_info(of_node, front_cam_info);
+		if (rc < 0) {
+			pr_err("failed: msm_camera_get_dt_camera_info for front rc %d", rc);
+			goto FREE_VREG_DATA;
+		}
+	}
+#if defined(CONFIG_SAMSUNG_MULTI_CAMERA)
+	else if (cell_id == 3) {
+		rc = msm_camera_get_dt_camera_info(of_node, rear2_cam_info);
+		if (rc < 0) {
+			pr_err("failed: msm_camera_get_dt_camera_info for rear2 rc %d", rc);
+			goto FREE_VREG_DATA;
+		}
+	}
+#endif
+#if defined(CONFIG_SAMSUNG_SECURE_CAMERA)
+	else if (cell_id == 4) {
+		rc = msm_camera_get_dt_camera_info(of_node, iris_cam_info);
+		if (rc < 0) {
+			pr_err("failed: msm_camera_get_dt_camera_info for iris rc %d", rc);
+			goto FREE_VREG_DATA;
+		}
+	}
+#endif
+#endif
 	return rc;
 
 FREE_VREG_DATA:
@@ -1419,6 +1511,7 @@ static const struct i2c_device_id i2c_id[] = {
 	{ }
 };
 
+#if 0
 static struct i2c_driver msm_sensor_driver_i2c = {
 	.id_table = i2c_id,
 	.probe  = msm_sensor_driver_i2c_probe,
@@ -1427,6 +1520,18 @@ static struct i2c_driver msm_sensor_driver_i2c = {
 		.name = SENSOR_DRIVER_I2C,
 	},
 };
+#else
+static struct i2c_driver msm_sensor_driver_i2c = {
+	.id_table = i2c_id,
+	.probe  = msm_sensor_driver_i2c_probe,
+	.remove = msm_sensor_driver_i2c_remove,
+	.driver = {
+		.name = "qcom,camera",
+		.owner = THIS_MODULE,
+		.of_match_table = msm_sensor_driver_dt_match,
+	},
+};
+#endif
 
 static int __init msm_sensor_driver_init(void)
 {
@@ -1441,6 +1546,7 @@ static int __init msm_sensor_driver_init(void)
 	if (rc)
 		pr_err("%s i2c_add_driver failed rc = %d\n",  __func__, rc);
 
+
 	return rc;
 }
 
@@ -1449,6 +1555,9 @@ static void __exit msm_sensor_driver_exit(void)
 	CDBG("Enter");
 	platform_driver_unregister(&msm_sensor_platform_driver);
 	i2c_del_driver(&msm_sensor_driver_i2c);
+
+
+	return;
 }
 
 module_init(msm_sensor_driver_init);

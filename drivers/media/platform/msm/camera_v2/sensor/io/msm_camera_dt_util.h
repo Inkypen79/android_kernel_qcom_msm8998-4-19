@@ -24,6 +24,26 @@
 
 #define INVALID_VREG 100
 
+/* Samsung: camera firmware/calibration check state, see msm_camera_fw_check() */
+enum check_fw {
+	CHECK_CAMERA_FW,
+	CHECK_COMPANION_FW,
+};
+
+enum cam_sub_type {
+	SUB_DEVICE_TYPE_SENSOR = 1,
+	SUB_DEVICE_TYPE_EEPROM,
+	SUB_DEVICE_TYPE_FLASH,
+	SUB_DEVICE_TYPE_MAX,
+};
+
+#define NOW_POWER_ON (0x1 << SUB_DEVICE_TYPE_MAX)
+#define NOW_POWER_OFF 0x0
+#define NO_POWER_OFF 0xFF
+
+extern char fw_crc[10];
+int msm_camera_fw_check(const char read_fw_crc, uint8_t index);
+
 int msm_sensor_get_sub_module_index(struct device_node *of_node,
 	struct  msm_sensor_info_t **s_info);
 
