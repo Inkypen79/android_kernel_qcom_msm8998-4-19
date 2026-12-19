@@ -7,6 +7,7 @@ obj-y				+= debug/
 obj-y				+= fpga/
 obj-$(CONFIG_TRUSTONIC_TEE)	+= gud/
 obj-y				+= input/
+obj-$(CONFIG_SEC_LEDS_KTD2692)	+= leds/
 obj-y				+= mfd/
 obj-y				+= misc/
 obj-y				+= motor/

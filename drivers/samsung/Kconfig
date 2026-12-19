@@ -24,6 +24,8 @@ source "drivers/samsung/gud/Kconfig"
 
 source "drivers/samsung/input/Kconfig"
 
+source "drivers/samsung/leds/Kconfig"
+
 source "drivers/samsung/mfd/Kconfig"
 
 source "drivers/samsung/misc/Kconfig"
