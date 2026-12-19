@@ -44,6 +44,10 @@ enum cam_sub_type {
 extern char fw_crc[10];
 int msm_camera_fw_check(const char read_fw_crc, uint8_t index);
 
+#if defined(CONFIG_CAMERA_SYSFS_V2)
+int msm_camera_get_dt_camera_info(struct device_node *of_node, char *buf);
+#endif
+
 int msm_sensor_get_sub_module_index(struct device_node *of_node,
 	struct  msm_sensor_info_t **s_info);
 

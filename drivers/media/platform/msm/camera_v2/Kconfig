@@ -285,3 +285,11 @@ config SENSOR_RETENTION
 	help
 	  Accept the CFG_SET_SENSOR_RETENTION command used by Samsung's
 	  camera blobs to put the sensor into retention mode.
+
+config CAMERA_SYSFS_V2
+	bool "Samsung camera sysfs nodes"
+	depends on MSMB_CAMERA
+	help
+	  Create Samsung's /sys/class/camera/{rear,front,...} nodes with the
+	  camera module, firmware and calibration information used by the
+	  camera HAL and blobs.
