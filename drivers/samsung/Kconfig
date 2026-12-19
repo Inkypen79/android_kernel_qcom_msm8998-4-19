@@ -10,6 +10,15 @@ config DRV_SAMSUNG
 	  Provide option of enabling sec class
 	  Supports sec drivers key, touch, sec_debug etc
 
+config SEC_GTS4LLTE_PROJECT
+	bool "Samsung GTS4LLTE (Galaxy Tab S4 LTE) project"
+	depends on ARCH_MSM8998
+	help
+	  Selects the gts4l LTE specific settings in Samsung's drivers, as
+	  in Samsung's 4.4 kernel: the USB PD sink capabilities (9 V
+	  maximum), the camera EEPROM map, the SLPI firmware choice and the
+	  light sensor calibration.
+
 source "drivers/samsung/adsp_factory/Kconfig"
 
 source "drivers/samsung/battery_v2/Kconfig"
