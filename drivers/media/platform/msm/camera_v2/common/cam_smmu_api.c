@@ -1659,8 +1659,19 @@ int cam_smmu_alloc_get_stage2_scratch_mem(int handle,
 				iommu_cb_set.cb_info[idx].name);
 		return -EINVAL;
 	}
+#if defined(CONFIG_SAMSUNG_SECURE_CAMERA)
+	/*
+	 * Samsung's secure camera TA only lets the sensor stream when the
+	 * VFE writes into the secure camera carve-outs, so the scratch
+	 * buffer comes from the secure camera scratch heap (as in the 4.4
+	 * kernel), not from the secure display heap.
+	 */
+	*dmabuf = ion_alloc(SZ_2M, ION_HEAP(ION_SECURE_CAMERA_SCRATCH_HEAP_ID),
+				ION_FLAG_SECURE | ION_FLAG_CP_CAMERA);
+#else
 	*dmabuf = ion_alloc(SZ_2M, ION_HEAP(ION_SECURE_DISPLAY_HEAP_ID),
 				ION_FLAG_SECURE | ION_FLAG_CP_CAMERA);
+#endif
 	if (IS_ERR_OR_NULL(*dmabuf))
 		return -ENOMEM;
 
