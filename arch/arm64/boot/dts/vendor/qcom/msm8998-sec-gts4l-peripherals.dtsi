@@ -859,6 +859,9 @@
 		reg = <0x33>;
 		interrupt-parent = <&tlmm>;
 		usbpd,usbpd_int = <&tlmm 50 0>;
+		pinctrl-names = "default", "sleep";
+		pinctrl-0 = <&sec_s2mm005_irq_active>;
+		pinctrl-1 = <&sec_s2mm005_irq_suspend>;
 		usbpd,s2mm005_sda = <&tlmm 55 0>;
 		usbpd,s2mm005_scl = <&tlmm 56 0>;
 		usbpd,s2mm005_fw_product_id = <0xd>;

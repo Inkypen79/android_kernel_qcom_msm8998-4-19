@@ -353,20 +353,28 @@
 	};
 
 	sec_s2mm005_irq_active: s2mm005_irq_active {
-		i2c_7 {
+		mux {
+			pins = "gpio50";
+			function = "gpio";
+		};
+		config {
 			pins = "gpio50";
 			drive-strength = <0x2>;
-			function = "NA";
 			bias-disable;
+			input-enable;
 		};
 	};
 
 	sec_s2mm005_irq_suspend: s2mm005_irq_suspend {
-		i2c_7 {
+		mux {
+			pins = "gpio50";
+			function = "gpio";
+		};
+		config {
 			pins = "gpio50";
 			drive-strength = <0x2>;
-			function = "NA";
 			bias-disable;
+			input-enable;
 		};
 	};
 
