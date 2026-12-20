@@ -1668,6 +1668,8 @@ static int mdss_mdp_cmd_update_lineptr(struct mdss_mdp_ctl *ctl, bool enable)
 	return 0;
 }
 
+static void mdss_mdp_cmd_ctx_init_objects(struct mdss_mdp_cmd_ctx *ctx);
+
 static void pingpong_done_work(struct work_struct *work)
 {
 	u32 status;
@@ -3446,6 +3448,8 @@ int mdss_mdp_cmd_ctx_stop(struct mdss_mdp_ctl *ctl,
 		ctx->default_pp_num, NULL, NULL);
 
 	memset(ctx, 0, sizeof(*ctx));
+	mutex_init(&ctx->autorefresh_lock);
+	mdss_mdp_cmd_ctx_init_objects(ctx);
 	/* intf stopped,  no more kickoff */
 	ctx->intf_stopped = 1;
 	/*
@@ -3776,6 +3780,36 @@ static int mdss_mdp_cmd_early_wake_up(struct mdss_mdp_ctl *ctl)
 	return 0;
 }
 
+/*
+ * Initialise the locks, wait objects, lists and work items of a ctx.
+ * Also used after mdss_mdp_cmd_ctx_stop() clears the ctx: later STOP
+ * events still cancel its work items, and on 4.19 cancelling a zeroed
+ * work_struct trips WARN_ON(!work->func) in __flush_work().
+ */
+static void mdss_mdp_cmd_ctx_init_objects(struct mdss_mdp_cmd_ctx *ctx)
+{
+	init_waitqueue_head(&ctx->pp_waitq);
+	init_waitqueue_head(&ctx->rdptr_waitq);
+	init_completion(&ctx->stop_comp);
+	init_completion(&ctx->autorefresh_ppdone);
+	init_completion(&ctx->rdptr_done);
+	init_completion(&ctx->pp_done);
+	init_completion(&ctx->autorefresh_done);
+	spin_lock_init(&ctx->clk_lock);
+	spin_lock_init(&ctx->koff_lock);
+	spin_lock_init(&ctx->ctlstart_lock);
+	mutex_init(&ctx->clk_mtx);
+	mutex_init(&ctx->mdp_rdptr_lock);
+	mutex_init(&ctx->mdp_wrptr_lock);
+	INIT_WORK(&ctx->gate_clk_work, clk_ctrl_gate_work);
+	INIT_DELAYED_WORK(&ctx->delayed_off_clk_work,
+		clk_ctrl_delayed_off_work);
+	INIT_WORK(&ctx->pp_done_work, pingpong_done_work);
+	INIT_WORK(&ctx->early_wakeup_clk_work, early_wakeup_work);
+	INIT_LIST_HEAD(&ctx->vsync_handlers);
+	INIT_LIST_HEAD(&ctx->lineptr_handlers);
+}
+
 static int mdss_mdp_cmd_ctx_setup(struct mdss_mdp_ctl *ctl,
 	struct mdss_mdp_cmd_ctx *ctx, int default_pp_num, int aux_pp_num,
 	bool pingpong_split_slave)
@@ -3795,29 +3829,10 @@ static int mdss_mdp_cmd_ctx_setup(struct mdss_mdp_ctl *ctl,
 	ctx->aux_pp_num = aux_pp_num;
 	ctx->pingpong_split_slave = pingpong_split_slave;
 	ctx->pp_timeout_report_cnt = 0;
-	init_waitqueue_head(&ctx->pp_waitq);
-	init_waitqueue_head(&ctx->rdptr_waitq);
-	init_completion(&ctx->stop_comp);
-	init_completion(&ctx->autorefresh_ppdone);
-	init_completion(&ctx->rdptr_done);
-	init_completion(&ctx->pp_done);
-	init_completion(&ctx->autorefresh_done);
-	spin_lock_init(&ctx->clk_lock);
-	spin_lock_init(&ctx->koff_lock);
-	spin_lock_init(&ctx->ctlstart_lock);
-	mutex_init(&ctx->clk_mtx);
-	mutex_init(&ctx->mdp_rdptr_lock);
-	mutex_init(&ctx->mdp_wrptr_lock);
-	INIT_WORK(&ctx->gate_clk_work, clk_ctrl_gate_work);
-	INIT_DELAYED_WORK(&ctx->delayed_off_clk_work,
-		clk_ctrl_delayed_off_work);
-	INIT_WORK(&ctx->pp_done_work, pingpong_done_work);
-	INIT_WORK(&ctx->early_wakeup_clk_work, early_wakeup_work);
+	mdss_mdp_cmd_ctx_init_objects(ctx);
 	atomic_set(&ctx->pp_done_cnt, 0);
 	ctx->autorefresh_state = MDP_AUTOREFRESH_OFF;
 	ctx->autorefresh_frame_cnt = 0;
-	INIT_LIST_HEAD(&ctx->vsync_handlers);
-	INIT_LIST_HEAD(&ctx->lineptr_handlers);
 
 	ctx->intf_recovery.fxn = mdss_mdp_cmd_intf_recovery;
 	ctx->intf_recovery.data = ctx;
