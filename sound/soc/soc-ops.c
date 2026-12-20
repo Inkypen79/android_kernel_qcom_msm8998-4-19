@@ -444,9 +444,18 @@ int snd_soc_put_volsw_sx(struct snd_kcontrol *kcontrol,
 	unsigned int val, val_mask, val2 = 0;
 
 	val = ucontrol->value.integer.value[0];
-	if (mc->platform_max && val > mc->platform_max)
+	/*
+	 * The Qualcomm WCD codecs declare their SX volumes with min = -84
+	 * and max = 40 (the gain range in dB), so the number of levels is
+	 * max - min, which is also what snd_soc_info_volsw() reports.
+	 * Checking against max alone rejects every gain above -44 dB,
+	 * including the 0 dB the audio HAL sets on the TX decimators, and
+	 * leaves every microphone muted.  Bound the value as the 4.4
+	 * kernel did.
+	 */
+	if (mc->platform_max && ((int)val + min) > mc->platform_max)
 		return -EINVAL;
-	if (val > max)
+	if (val > max - min)
 		return -EINVAL;
 	if (val < 0)
 		return -EINVAL;
@@ -461,9 +470,9 @@ int snd_soc_put_volsw_sx(struct snd_kcontrol *kcontrol,
 	if (snd_soc_volsw_is_stereo(mc)) {
 		val2 = ucontrol->value.integer.value[1];
 
-		if (mc->platform_max && val2 > mc->platform_max)
+		if (mc->platform_max && ((int)val2 + min) > mc->platform_max)
 			return -EINVAL;
-		if (val2 > max)
+		if (val2 > max - min)
 			return -EINVAL;
 
 		val_mask = mask << rshift;
