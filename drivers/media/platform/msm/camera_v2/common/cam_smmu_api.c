@@ -221,6 +221,22 @@ static void cam_smmu_print_table(void);
 
 static int cam_smmu_probe(struct platform_device *pdev);
 
+/*
+ * Device used to look up the physical address of secure (stage 2)
+ * buffers. It is the parent qcom,msm-cam-smmu device, which has no
+ * IOMMU, so mapping a dma-buf for it yields the physical address
+ * without creating any IOMMU mapping. 4.4 used ion_phys() for this; on
+ * 4.19 the buffers were mapped for the VFE context bank instead, which
+ * put secure camera memory into a non-secure SMMU context.
+ */
+static struct device *cam_smmu_stage2_dev;
+
+static struct device *cam_smmu_get_stage2_dev(int idx)
+{
+	return cam_smmu_stage2_dev ? cam_smmu_stage2_dev :
+		iommu_cb_set.cb_info[idx].dev;
+}
+
 static void cam_smmu_check_vaddr_in_range(int idx, void *vaddr);
 
 static void cam_smmu_page_fault_work(struct work_struct *work)
@@ -1690,7 +1706,7 @@ int cam_smmu_alloc_get_stage2_scratch_mem(int handle,
 	if (IS_ERR_OR_NULL(*dmabuf))
 		return -ENOMEM;
 
-	attach = dma_buf_attach(*dmabuf, iommu_cb_set.cb_info[idx].dev);
+	attach = dma_buf_attach(*dmabuf, cam_smmu_get_stage2_dev(idx));
 	if (IS_ERR_OR_NULL(attach)) {
 		pr_err("Error: dma buf attach failed\n");
 		rc = PTR_ERR(attach);
@@ -1870,7 +1886,7 @@ static int cam_smmu_map_stage2_buffer_and_add_to_list(int idx, int ion_fd,
 	 * dma_buf_map_attachment() to get the buffer's physical
 	 * address.
 	 */
-	attach = dma_buf_attach(dmabuf, iommu_cb_set.cb_info[idx].dev);
+	attach = dma_buf_attach(dmabuf, cam_smmu_get_stage2_dev(idx));
 	if (IS_ERR_OR_NULL(attach)) {
 		pr_err("Error: dma buf attach failed\n");
 		return -EINVAL;
@@ -2389,6 +2405,11 @@ static int cam_smmu_probe(struct platform_device *pdev)
 			pr_err("Error: allocating context banks\n");
 			return rc;
 		}
+		/* secure buffers sit below 4 GiB, but never bounce them */
+		if (dma_set_mask_and_coherent(dev, DMA_BIT_MASK(64)))
+			pr_err("%s: can't set stage 2 DMA mask\n", __func__);
+		else
+			cam_smmu_stage2_dev = dev;
 	}
 	if (of_device_is_compatible(dev->of_node, "qcom,msm-cam-smmu-cb")) {
 		rc = cam_populate_smmu_context_banks(dev, CAM_ARM_SMMU);
