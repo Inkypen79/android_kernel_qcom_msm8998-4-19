@@ -1459,27 +1459,27 @@ struct msm_vidc_format_constraint enc_pix_format_constraints[] = {
 
 static u32 get_frame_size_nv12(int plane, u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_NV12, width, height);
+	return MSM44_VENUS_BUFFER_SIZE(MSM44_COLOR_FMT_NV12, width, height);
 }
 
 static u32 get_frame_size_nv12_ubwc(int plane, u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_NV12_UBWC, width, height);
+	return MSM44_VENUS_BUFFER_SIZE(MSM44_COLOR_FMT_NV12_UBWC, width, height);
 }
 
 static u32 get_frame_size_rgba(int plane, u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_RGBA8888, width, height);
+	return MSM44_VENUS_BUFFER_SIZE(MSM44_COLOR_FMT_RGBA8888, width, height);
 }
 
 static u32 get_frame_size_rgba_ubwc(int plane, u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_RGBA8888_UBWC, width, height);
+	return MSM44_VENUS_BUFFER_SIZE(MSM44_COLOR_FMT_RGBA8888_UBWC, width, height);
 }
 
 static u32 get_frame_size_nv21(int plane, u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_NV21, width, height);
+	return MSM44_VENUS_BUFFER_SIZE(MSM44_COLOR_FMT_NV21, width, height);
 }
 
 static u32 get_frame_size_compressed(int plane, u32 height, u32 width)

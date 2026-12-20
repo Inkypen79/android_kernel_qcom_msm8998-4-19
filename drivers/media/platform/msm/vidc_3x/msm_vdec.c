@@ -622,12 +622,12 @@ static int vdec_hal_to_v4l2(int id, int value);
 static u32 get_frame_size_nv12(int plane,
 					u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_NV12, width, height);
+	return MSM44_VENUS_BUFFER_SIZE(MSM44_COLOR_FMT_NV12, width, height);
 }
 
 static u32 get_frame_size_nv12_ubwc(int plane, u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_NV12_UBWC, width, height);
+	return MSM44_VENUS_BUFFER_SIZE(MSM44_COLOR_FMT_NV12_UBWC, width, height);
 }
 
 static u32 get_frame_size_compressed_full_yuv(int plane,
@@ -644,7 +644,7 @@ static u32 get_frame_size_compressed(int plane,
 
 static u32 get_frame_size_nv12_ubwc_10bit(int plane, u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_NV12_BPP10_UBWC, width, height);
+	return MSM44_VENUS_BUFFER_SIZE(MSM44_COLOR_FMT_NV12_BPP10_UBWC, width, height);
 }
 
 static u32 get_frame_size(struct msm_vidc_inst *inst,
@@ -1180,13 +1180,13 @@ int msm_vdec_g_fmt(struct msm_vidc_inst *inst, struct v4l2_format *f)
 	} else {
 		switch (fmt->fourcc) {
 		case V4L2_PIX_FMT_NV12:
-			color_format = COLOR_FMT_NV12;
+			color_format = MSM44_COLOR_FMT_NV12;
 			break;
 		case V4L2_PIX_FMT_NV12_UBWC:
-			color_format = COLOR_FMT_NV12_UBWC;
+			color_format = MSM44_COLOR_FMT_NV12_UBWC;
 			break;
 		case V4L2_PIX_FMT_NV12_TP10_UBWC:
-			color_format = COLOR_FMT_NV12_BPP10_UBWC;
+			color_format = MSM44_COLOR_FMT_NV12_BPP10_UBWC;
 			break;
 		default:
 			dprintk(VIDC_WARN, "Color format not recognized\n");
@@ -1194,9 +1194,9 @@ int msm_vdec_g_fmt(struct msm_vidc_inst *inst, struct v4l2_format *f)
 			goto exit;
 		}
 
-		stride = VENUS_Y_STRIDE(color_format,
+		stride = MSM44_VENUS_Y_STRIDE(color_format,
 				inst->prop.width[CAPTURE_PORT]);
-		scanlines = VENUS_Y_SCANLINES(color_format,
+		scanlines = MSM44_VENUS_Y_SCANLINES(color_format,
 				inst->prop.height[CAPTURE_PORT]);
 
 		f->fmt.pix_mp.plane_fmt[0].sizeimage =

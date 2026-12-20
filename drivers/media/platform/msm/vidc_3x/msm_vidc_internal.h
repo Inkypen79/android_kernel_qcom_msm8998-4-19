@@ -34,6 +34,7 @@
 #include <media/videobuf2-v4l2.h>
 #include <media/msm_vidc.h>
 #include <media/msm_media_info.h>
+#include "msm_media_info_44.h"
 
 #include "vidc_hfi_api.h"
 
