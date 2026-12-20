@@ -3168,8 +3168,17 @@ static int afe_port_topology_deregister(u16 port_id)
 	ret = q6core_get_avcs_avs_build_version_info(
 			&build_major_version, &build_minor_version,
 			&build_branch_version);
-	if (ret < 0)
+	if (ret < 0) {
+		/*
+		 * Legacy ADSPs (msm8998, sdm660) cannot report their build
+		 * version and have no topology to deregister either; that
+		 * must not stop afe_send_port_topology_id() from setting the
+		 * port topology.
+		 */
+		if (ret == -EOPNOTSUPP)
+			ret = 0;
 		goto done;
+	}
 
 	ret = q6core_get_avcs_api_version_per_service(
 			APRV2_IDS_SERVICE_ID_ADSP_AFE_V);

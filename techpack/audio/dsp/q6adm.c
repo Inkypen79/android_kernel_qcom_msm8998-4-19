@@ -2097,6 +2097,34 @@ done:
 	return;
 }
 
+/*
+ * The DSP only says that it rejected a calibration block, not which
+ * module in it. List the module/param pairs of the (V5 format) block so
+ * the log shows what the COPP topology lacks.
+ */
+static void adm_log_rejected_cal(int port_id, int copp_idx, int topology,
+				 struct cal_block_data *cal_block)
+{
+	u8 *data = cal_block->cal_data.kvaddr;
+	size_t size = cal_block->cal_data.size;
+	size_t off = 0;
+	int n = 0;
+
+	pr_err("%s: port 0x%x copp %d topology 0x%x rejected %zu byte cal\n",
+	       __func__, port_id, copp_idx, topology, size);
+	if (!data || q6common_is_instance_id_supported())
+		return;
+
+	while (off + sizeof(struct param_hdr_v1) <= size && n < 64) {
+		struct param_hdr_v1 *hdr = (struct param_hdr_v1 *)(data + off);
+
+		pr_err("%s:   module 0x%08x param 0x%08x size %u\n", __func__,
+		       hdr->module_id, hdr->param_id, hdr->param_size);
+		off += sizeof(*hdr) + ALIGN(hdr->param_size, 4);
+		n++;
+	}
+}
+
 static int send_adm_cal_block(int port_id, int copp_idx,
 			      struct cal_block_data *cal_block, int perf_mode)
 {
@@ -2147,7 +2175,10 @@ static int send_adm_cal_block(int port_id, int copp_idx,
 	mem_hdr.mem_map_handle = cal_block->map_data.q6map_handle;
 	payload_size = cal_block->cal_data.size;
 
-	adm_set_pp_params(port_id, copp_idx, &mem_hdr, NULL, payload_size);
+	result = adm_set_pp_params(port_id, copp_idx, &mem_hdr, NULL,
+				   payload_size);
+	if (result < 0)
+		adm_log_rejected_cal(port_id, copp_idx, topology, cal_block);
 
 done:
 	return result;
