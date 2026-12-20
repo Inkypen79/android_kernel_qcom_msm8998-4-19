@@ -2105,10 +2105,20 @@ done:
 static void adm_log_rejected_cal(int port_id, int copp_idx, int topology,
 				 struct cal_block_data *cal_block)
 {
+	static bool logged;
 	u8 *data = cal_block->cal_data.kvaddr;
 	size_t size = cal_block->cal_data.size;
 	size_t off = 0;
 	int n = 0;
+
+	/*
+	 * The msm8998 ADSP rejects part of the stock speaker calibration on
+	 * every stream start (the 4.4 kernel saw the same), so only describe
+	 * the first rejection after boot.
+	 */
+	if (logged)
+		return;
+	logged = true;
 
 	pr_err("%s: port 0x%x copp %d topology 0x%x rejected %zu byte cal\n",
 	       __func__, port_id, copp_idx, topology, size);
