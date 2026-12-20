@@ -272,6 +272,22 @@ config MSM_SEC_CCI_TA_NAME
 	depends on MSM_CCI
 	default "seccamdemo64"
 
+config SAMSUNG_SECURE_CAMERA
+	bool "Samsung secure camera support"
+	depends on MSMB_CAMERA && MSM_CCI && QSEECOM
+	help
+	  Support Samsung's secure camera, used for the iris sensor on
+	  the Galaxy Tab S4. The sensor is driven through Samsung's TA
+	  (set MSM_SEC_CCI_TA_NAME to "sec_iris"), which uses the older
+	  version 1.x secure CCI interface.
+
+config CAMERA_IRIS
+	bool "Samsung iris camera"
+	depends on SAMSUNG_SECURE_CAMERA
+	help
+	  Enable the Samsung iris camera additions in the camera sensor
+	  driver.
+
 config MSM_SEC_CCI_DEBUG
 	bool "QTI MSM Secure CCI Relay Debug"
 	depends on MSM_CCI

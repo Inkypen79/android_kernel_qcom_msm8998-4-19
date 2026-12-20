@@ -1062,7 +1062,6 @@
 	};
 
 	sec_camera_4: qcom,camera@4 {
-		status = "disabled";
 		cell-index = <0x4>;
 		compatible = "qcom,camera";
 		reg = <0x4>;

@@ -114,6 +114,8 @@ struct msm_camera_power_ctrl_t {
 	struct msm_pinctrl_info pinctrl_info;
 	uint8_t cam_pinctrl_status;
 	size_t clk_info_size;
+	/* Samsung: sensor is secure, its reset is driven by the TA */
+	uint32_t is_secure;
 };
 
 enum msm_camera_actuator_name {

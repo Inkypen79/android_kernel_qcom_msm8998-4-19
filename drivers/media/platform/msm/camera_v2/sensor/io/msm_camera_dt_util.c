@@ -1660,6 +1660,27 @@ int msm_camera_power_up(struct msm_camera_power_ctrl_t *ctrl,
 			}
 			break;
 		case SENSOR_GPIO:
+#if defined(CONFIG_SAMSUNG_SECURE_CAMERA)
+			/*
+			 * Samsung: a secure sensor's reset is owned by the TA;
+			 * the reset step asks it to release the sensor instead
+			 * of toggling a GPIO.
+			 */
+			if (ctrl->is_secure &&
+				power_setting->seq_val == SENSOR_GPIO_RESET) {
+				if (device_type == MSM_CAMERA_PLATFORM_DEVICE) {
+					rc = sensor_i2c_client->i2c_func_tbl->i2c_util(
+						sensor_i2c_client,
+						MSM_CCI_I2C_WRITE_SYNC);
+					if (rc < 0) {
+						pr_err("%s secure reset failed\n",
+							__func__);
+						goto power_up_failed;
+					}
+				}
+				break;
+			}
+#endif
 			if (no_gpio) {
 				pr_err("%s: request gpio failed\n", __func__);
 				return no_gpio;
@@ -1854,6 +1875,18 @@ int msm_camera_power_down(struct msm_camera_power_ctrl_t *ctrl,
 				ctrl->clk_info_size, false);
 				break;
 		case SENSOR_GPIO:
+#if defined(CONFIG_SAMSUNG_SECURE_CAMERA)
+			/* Samsung: the TA puts a secure sensor back in reset */
+			if (ctrl->is_secure && pd->seq_val == SENSOR_GPIO_RESET) {
+				if (device_type == MSM_CAMERA_PLATFORM_DEVICE &&
+					sensor_i2c_client->i2c_func_tbl->i2c_util(
+						sensor_i2c_client,
+						MSM_CCI_I2C_WRITE_SYNC_BLOCK) < 0)
+					pr_err("%s secure reset failed\n",
+						__func__);
+				break;
+			}
+#endif
 			if (pd->seq_val >= SENSOR_GPIO_MAX ||
 				!ctrl->gpio_conf->gpio_num_info) {
 				pr_err("%s gpio index %d >= max %d\n", __func__,

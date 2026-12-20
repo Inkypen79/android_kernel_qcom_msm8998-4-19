@@ -56,8 +56,14 @@
 #endif
 
 /* Update version major number in case the HLOS-TA interface is changed*/
+#if defined(CONFIG_SAMSUNG_SECURE_CAMERA)
+/* Samsung's secure camera TA implements interface version 1.2 */
+#define TA_IF_VERSION_MAJ	    1
+#define TA_IF_VERSION_MIN	    2
+#else
 #define TA_IF_VERSION_MAJ	    2
 #define TA_IF_VERSION_MIN	    1
+#endif
 
 #undef CDBG
 #ifdef MSM_CAMERA_TZ_UTIL_VERBOSE
@@ -365,11 +371,24 @@ int32_t msm_camera_tz_load_ta(void)
 			('\0' != msm_camera_tz_ctrl.ta_name[0])) {
 			uint32_t if_version_maj = 0;
 			uint32_t if_version_min = 0;
+			uint32_t retry_count = 0;
 
-			rc = qseecom_start_app(
-				&msm_camera_tz_ctrl.ta_qseecom_handle,
-				(char *)msm_camera_tz_ctrl.ta_name,
-				QSEECOM_SBUFF_SIZE);
+			/*
+			 * qseecom_start_app() can fail with -ENOMEM while ION
+			 * memory is being allocated for other clients; retry
+			 * (Samsung, from QTI case 02938093).
+			 */
+			do {
+				rc = qseecom_start_app(
+					&msm_camera_tz_ctrl.ta_qseecom_handle,
+					(char *)msm_camera_tz_ctrl.ta_name,
+					QSEECOM_SBUFF_SIZE);
+				if (rc == -ENOMEM) {
+					pr_err("%s: retry qseecom_start_app (%u)\n",
+						__func__, retry_count);
+					msleep(10);
+				}
+			} while (rc == -ENOMEM && ++retry_count < 30);
 			if (!rc)
 				rc = msm_camera_tz_ta_get_if_version(
 					msm_camera_tz_ctrl.ta_qseecom_handle,
@@ -408,7 +427,8 @@ int32_t msm_camera_tz_load_ta(void)
 
 int32_t msm_camera_tz_unload_ta(void)
 {
-	int32_t rc = -EFAULT;
+	/* Dropping one of several references is not an error (Samsung) */
+	int32_t rc = 0;
 
 	if (MSM_CAMERA_TZ_BOOT_PROTECTED) {
 		CDBG("TA loaded from boot(TA %s - %d)\n",
