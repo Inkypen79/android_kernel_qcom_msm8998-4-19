@@ -289,6 +289,7 @@ struct msm_vidc_inst {
 	struct v4l2_fh event_handler;
 	struct msm_smem *extradata_handle;
 	bool in_reconfig;
+	bool allow_ubwc_linear_event;
 	u32 reconfig_width;
 	u32 reconfig_height;
 	u32 seqchanged_count;

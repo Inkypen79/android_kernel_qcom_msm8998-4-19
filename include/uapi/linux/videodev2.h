@@ -1098,7 +1098,9 @@ struct v4l2_buffer {
 
 #define V4L2_QCOM_BUF_FLAG_EOSEQ                0x00040000
 #define V4L2_QCOM_BUF_TIMESTAMP_INVALID         0x00080000
-#define V4L2_MSM_BUF_FLAG_MBAFF                 0x00000200
+/* msm8998 4.4 ABI value; shares the bit with the unused PERF_MODE input flag */
+#define V4L2_MSM_BUF_FLAG_MBAFF                 0x20000000
+#define V4L2_QCOM_BUF_DATA_CORRUPT	V4L2_BUF_FLAG_DATA_CORRUPT
 #define V4L2_QCOM_BUF_FLAG_DECODEONLY           0x00200000
 #define V4L2_QCOM_BUF_DROP_FRAME                0x00800000
 #define V4L2_MSM_VIDC_BUF_START_CODE_NOT_FOUND  0x08000000
@@ -2020,7 +2022,8 @@ struct v4l2_encoder_cmd {
 #define V4L2_DEC_CMD_RESUME      (3)
 #define V4L2_CMD_FLUSH      (4)
 #define V4L2_CMD_SESSION_CONTINUE (5)
-#define V4L2_DEC_QCOM_CMD_RECONFIG_HINT  (6)
+/* msm8998 4.4 ABI value; vidc_3x does not handle SESSION_CONTINUE */
+#define V4L2_DEC_QCOM_CMD_RECONFIG_HINT  (5)
 
 /* Flags for V4L2_DEC_CMD_START */
 #define V4L2_DEC_CMD_START_MUTE_AUDIO	(1 << 0)
@@ -2040,6 +2043,12 @@ struct v4l2_encoder_cmd {
 #define V4L2_QCOM_CMD_SESSION_CONTINUE	V4L2_CMD_SESSION_CONTINUE
 #define V4L2_QCOM_CMD_FLUSH_OUTPUT	V4L2_CMD_FLUSH_OUTPUT
 #define V4L2_QCOM_CMD_FLUSH_CAPTURE	V4L2_CMD_FLUSH_CAPTURE
+
+/* msm8998 4.4 names for the same commands and flags */
+#define V4L2_DEC_QCOM_CMD_FLUSH		V4L2_CMD_FLUSH
+#define V4L2_ENC_QCOM_CMD_FLUSH		V4L2_CMD_FLUSH
+#define V4L2_DEC_QCOM_CMD_FLUSH_OUTPUT	V4L2_CMD_FLUSH_OUTPUT
+#define V4L2_DEC_QCOM_CMD_FLUSH_CAPTURE	V4L2_CMD_FLUSH_CAPTURE
 
 /* Play format requirements (returned by the driver): */
 
