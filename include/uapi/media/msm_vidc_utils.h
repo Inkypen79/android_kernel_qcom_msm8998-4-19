@@ -328,6 +328,9 @@ struct msm_vidc_metadata_ltr_payload {
 /*default when layer ID isn't specified*/
 #define MSM_VIDC_ALL_LAYER_ID 0xFF
 
+/* Shared by msm_vidc.h, msm_vidc_utils.h and msm_media_info.h */
+#ifndef __VENUS_EXTRADATA_SIZE_DEFINED
+#define __VENUS_EXTRADATA_SIZE_DEFINED
 static inline unsigned int VENUS_EXTRADATA_SIZE(int width, int height)
 {
 	(void)height;
@@ -339,6 +342,7 @@ static inline unsigned int VENUS_EXTRADATA_SIZE(int width, int height)
 	 */
 	return 16 * 1024;
 }
+#endif
 
 /* V4L2_CID_MPEG_VIDC_VENC_HDR_INFO payload index */
 enum msm_vidc_hdr_info_types {

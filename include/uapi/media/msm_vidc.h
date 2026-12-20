@@ -13,6 +13,9 @@
 #define MSM_VIDC_EXTRADATA_FRAME_QP_ADV 0x1
 
 
+/* Shared by msm_vidc.h, msm_vidc_utils.h and msm_media_info.h */
+#ifndef __VENUS_EXTRADATA_SIZE_DEFINED
+#define __VENUS_EXTRADATA_SIZE_DEFINED
 static inline unsigned int VENUS_EXTRADATA_SIZE(int width, int height)
 {
 	(void)height;
@@ -23,6 +26,7 @@ static inline unsigned int VENUS_EXTRADATA_SIZE(int width, int height)
 	 */
 	return 16 * 1024;
 }
+#endif
 
 #define V4L2_CID_MPEG_VIDC_VIDEO_IDR_PERIOD   (V4L2_CID_MPEG_MSM_VIDC_BASE+9)
 

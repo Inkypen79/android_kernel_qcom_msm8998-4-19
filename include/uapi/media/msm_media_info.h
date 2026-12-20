@@ -600,6 +600,9 @@ enum color_fmts {
 #define COLOR_FMT_RGB565_UBWC		COLOR_FMT_RGB565_UBWC
 #define COLOR_FMT_P010_UBWC		COLOR_FMT_P010_UBWC
 
+/* Shared by msm_vidc.h, msm_vidc_utils.h and msm_media_info.h */
+#ifndef __VENUS_EXTRADATA_SIZE_DEFINED
+#define __VENUS_EXTRADATA_SIZE_DEFINED
 static inline unsigned int VENUS_EXTRADATA_SIZE(int width, int height)
 {
 	(void)height;
@@ -611,6 +614,7 @@ static inline unsigned int VENUS_EXTRADATA_SIZE(int width, int height)
 	 */
 	return 16 * 1024;
 }
+#endif
 
 static inline unsigned int VENUS_Y_STRIDE(int color_fmt, int width)
 {
