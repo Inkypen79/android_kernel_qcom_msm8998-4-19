@@ -1538,7 +1538,7 @@ static int find_cadela_table(int brightness)
 	return err;
 }
 
-static void gamma_init_revA(struct SMART_DIM *pSmart, char *str, int size)
+static noinline_for_stack void gamma_init_revA(struct SMART_DIM *pSmart, char *str, int size)
 {
 	long long candela_level[TABLE_MAX] = {-1, };
 	int bl_index[TABLE_MAX] = {-1, };
@@ -1786,7 +1786,7 @@ static void gamma_cell_determine(int ldi_revision)
 	max_lux_table[32] = VT_300CD_B = VT_300CD_B_20;
 }
 
-static void gamma_cell_determine_max(struct SMART_DIM *pSmart)
+static noinline_for_stack void gamma_cell_determine_max(struct SMART_DIM *pSmart)
 {
 #ifdef SMART_DIMMING_DEBUG
 	int i;
@@ -1921,7 +1921,7 @@ static void gamma_command_sorting_post(struct SMART_DIM *psmart)
 #define HBM_CANDELA 500
 #define HBM_GAMMA_SET_CNT 33
 #define V255_RGB_MSB_CNT 3
-static void hbm_interpolation_init(struct SMART_DIM *pSmart)
+static noinline_for_stack void hbm_interpolation_init(struct SMART_DIM *pSmart)
 {
 	int loop, gamma_index, loop2;
 	int rate;
@@ -1939,7 +1939,7 @@ static void hbm_interpolation_init(struct SMART_DIM *pSmart)
 	char V255_B_MSB;
 	char V255_B_LSB;
 	int  V255_B;	/* V255_BLUE [8:0]*/
-	int hbm_interpolation_gamma[HBM_INTERPOLATION_STEP][HBM_GAMMA_SET_CNT];
+	int hbm_interpolation_gamma[HBM_GAMMA_SET_CNT];
 	int normal_max_candela = pSmart->gen_table[LUMINANCE_MAX-1].lux;
 
 	hbm_payload = pSmart->hbm_payload;
@@ -2069,29 +2069,31 @@ static void hbm_interpolation_init(struct SMART_DIM *pSmart)
 	if ( max_gamma[31] >=  0x80 )
 		max_gamma[29] += 256; 	/* V255_BLUE [8:0] */
 
-	/* 3. Generate interpolation hbm gamma */
+	/*
+	 * 3. Generate interpolation hbm gamma, one step at a time, and
+	 * 4. store each step in hbm_interpolation_table.  Each step only
+	 * reads its own row, so one row on the stack is enough.
+	 */
 	/* 3-1. Divide 8 Step */
 	for (loop = 0 ; loop < HBM_INTERPOLATION_STEP; loop++) {
 		rate = ((hbm_interpolation_candela_table[loop] - normal_max_candela) * BIT_SHFIT_MUL) / (HBM_CANDELA - normal_max_candela);
 		for (gamma_index = 0; gamma_index < HBM_GAMMA_SET_CNT; gamma_index++) {
-			hbm_interpolation_gamma[loop][gamma_index] = max_gamma[gamma_index] +
+			hbm_interpolation_gamma[gamma_index] = max_gamma[gamma_index] +
 				((hbm_gamma[gamma_index] - max_gamma[gamma_index]) * rate) / BIT_SHFIT_MUL;
 
 			/* 3-2.  Addtional process : hbm_interpolation_gamma (After Divide 8 Step) is more than 256 */
 			if ( gamma_index == 9 || gamma_index == 20 || gamma_index == 31 ) {
-				if (hbm_interpolation_gamma[loop][gamma_index - 2] >= 256 ) /* V255 Check */
-					hbm_interpolation_gamma[loop][gamma_index] = 0x80;  /* V255[8] | V0[6:0] */
+				if (hbm_interpolation_gamma[gamma_index - 2] >= 256 ) /* V255 Check */
+					hbm_interpolation_gamma[gamma_index] = 0x80;  /* V255[8] | V0[6:0] */
 				else
-					hbm_interpolation_gamma[loop][gamma_index] = 0x00;
+					hbm_interpolation_gamma[gamma_index] = 0x00;
 			}
 		}
-	}
 
-	/* 4. Generate hbm_interpolation_table */
-	for (loop = 0; loop < HBM_INTERPOLATION_STEP; loop++) {
+		/* 4. Generate hbm_interpolation_table */
 		for (gamma_index = 0; gamma_index < HBM_GAMMA_SET_CNT; gamma_index++) {
 			pSmart->hbm_interpolation_table[loop].gamma_setting[gamma_index] =
-				hbm_interpolation_gamma[loop][gamma_index];
+				hbm_interpolation_gamma[gamma_index];
 		}
 		for (loop2 = 0; loop2 < 3; loop2++) {
 			pSmart->hbm_interpolation_table[loop].gamma_setting[(loop2*11)+10] = 0x00;
