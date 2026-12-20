@@ -244,7 +244,8 @@ long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 
 		fd = ion_alloc_fd(data.old_allocation.len,
 				  data.old_allocation.heap_id_mask,
-				  data.old_allocation.flags);
+				  ion_legacy_alloc_flags(
+					data.old_allocation.flags));
 		if (fd < 0)
 			return fd;
 

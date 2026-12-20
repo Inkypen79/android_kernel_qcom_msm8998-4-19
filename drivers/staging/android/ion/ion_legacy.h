@@ -98,6 +98,23 @@ struct ion_flush_data {
  * Takes an ion_old_allocation_data struct and returns it with the handle field
  * populated with the opaque handle for the allocation.
  */
+/*
+ * The pre-4.12 msm ION ABI (msm8998 4.4) used BIT(30) for
+ * ION_FLAG_FORCE_CONTIGUOUS. 4.19 reuses that bit as
+ * ION_FLAG_CP_SPSS_HLOS_SHARED, which makes the allocation "secure", so
+ * an old client asking for a contiguous buffer (e.g. Samsung's iris TA
+ * library allocating its QSEECom buffer from the qsecom heap) gets
+ * -EINVAL from the CMA heap. Only blobs built against the old ABI use
+ * ION_OLD_IOC_ALLOC, so drop the bit there; carveout and CMA heaps are
+ * contiguous anyway.
+ */
+#define ION_LEGACY_FLAG_FORCE_CONTIGUOUS	(1U << 30)
+
+static inline unsigned int ion_legacy_alloc_flags(unsigned int flags)
+{
+	return flags & ~ION_LEGACY_FLAG_FORCE_CONTIGUOUS;
+}
+
 #define ION_OLD_IOC_ALLOC	_IOWR(ION_IOC_MAGIC, 0, \
 				      struct ion_old_allocation_data)
 
