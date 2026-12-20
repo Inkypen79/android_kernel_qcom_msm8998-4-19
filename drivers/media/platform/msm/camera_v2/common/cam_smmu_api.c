@@ -116,6 +116,10 @@ struct cam_context_bank_info {
 	int cb_count;
 	int ref_cnt;
 	int sids[CAM_SMMU_SID_MAX];
+	/* secure (stage 2) scratch buffer mapping */
+	struct dma_buf_attachment *sec_scratch_attach;
+	struct sg_table *sec_scratch_table;
+	enum dma_data_direction sec_scratch_dir;
 };
 
 struct cam_iommu_cb_set {
@@ -1695,6 +1699,11 @@ int cam_smmu_alloc_get_stage2_scratch_mem(int handle,
 	*addr = sg_phys(table->sgl);
 	*len_ptr = (size_t)sg_dma_len(table->sgl);
 
+	/* kept so the free path can unmap and detach before the put */
+	iommu_cb_set.cb_info[idx].sec_scratch_attach = attach;
+	iommu_cb_set.cb_info[idx].sec_scratch_table = table;
+	iommu_cb_set.cb_info[idx].sec_scratch_dir = dma_dir;
+
 	CDBG("dev = %pK, paddr= %pK, len = %u\n",
 		(void *)iommu_cb_set.cb_info[idx].dev,
 		(void *)*addr, (unsigned int)*len_ptr);
@@ -1711,12 +1720,25 @@ err_put:
 int cam_smmu_free_stage2_scratch_mem(int handle, struct dma_buf *dmabuf)
 {
 	int idx = 0;
+	struct cam_context_bank_info *cb;
+
 	/* find index in the iommu_cb_set.cb_info */
 	idx = GET_SMMU_TABLE_IDX(handle);
 	if (handle == HANDLE_INIT || idx < 0 || idx >= iommu_cb_set.cb_num) {
 		pr_err("Error: handle or index invalid. idx = %d hdl = %x\n",
 			idx, handle);
 		return -EINVAL;
+	}
+
+	cb = &iommu_cb_set.cb_info[idx];
+	if (cb->sec_scratch_attach) {
+		cb->sec_scratch_attach->dma_map_attrs |= DMA_ATTR_SKIP_CPU_SYNC;
+		if (cb->sec_scratch_table)
+			dma_buf_unmap_attachment(cb->sec_scratch_attach,
+				cb->sec_scratch_table, cb->sec_scratch_dir);
+		dma_buf_detach(dmabuf, cb->sec_scratch_attach);
+		cb->sec_scratch_attach = NULL;
+		cb->sec_scratch_table = NULL;
 	}
 	dma_buf_put(dmabuf);
 	return 0;
