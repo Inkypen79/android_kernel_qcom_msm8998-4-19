@@ -982,6 +982,23 @@ static int cam_smmu_attach_sec_vfe_ns_stats(int idx)
 {
 	int32_t rc = 0;
 
+	/*
+	 * Attach the context bank before handing the pixel SIDs to the
+	 * secure VM. On 4.19, attaching programs the stream-match and
+	 * stream-to-context registers of every SID of the context bank,
+	 * including the pixel SIDs, which undoes the switch the hypervisor
+	 * has just made. TZ then sees no secure camera session (session id
+	 * 0) and Samsung's iris TA refuses to start the sensor ("normal
+	 * camera mode - start stream is not allowed"). The detach path
+	 * already does it the other way round: detach first, then give the
+	 * SIDs back to HLOS.
+	 */
+	if (iommu_cb_set.cb_info[idx].state != CAM_SMMU_ATTACH) {
+		if (cam_smmu_attach(idx)) {
+			pr_err("error: failed to attach\n");
+			return -EINVAL;
+		}
+	}
 	if (!iommu_cb_set.camera_secure_sid) {
 		/*
 		 *When switching to secure, for secure pix and non-secure stats
@@ -989,12 +1006,6 @@ static int cam_smmu_attach_sec_vfe_ns_stats(int idx)
 		 */
 		if (cam_smmu_send_syscall_pix_intf(VMID_CP_CAMERA, idx)) {
 			pr_err("error: syscall failed\n");
-			return -EINVAL;
-		}
-	}
-	if (iommu_cb_set.cb_info[idx].state != CAM_SMMU_ATTACH) {
-		if (cam_smmu_attach(idx)) {
-			pr_err("error: failed to attach\n");
 			return -EINVAL;
 		}
 	}
