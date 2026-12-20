@@ -3476,6 +3476,8 @@
 */
 &pm8998_adc_tm {
 	qcom,adc-bit-resolution = <15>;
+	io-channels = <&pm8998_vadc ADC_VPH_PWR>;
+	io-channel-names = "vph_pwr";
 
 	/*
 	 * ICNSS monitors VPH_PWR from the kernel rather than through a thermal
