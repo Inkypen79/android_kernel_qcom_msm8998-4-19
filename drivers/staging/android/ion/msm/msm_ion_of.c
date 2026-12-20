@@ -71,7 +71,15 @@ static struct ion_heap_desc ion_heap_meta[] = {
 	{
 		.id	= ION_SECURE_CARVEOUT_HEAP_ID,
 		.name	= ION_SECURE_CARVEOUT_HEAP_NAME,
-	}
+	},
+	{
+		.id	= ION_SECURE_CAMERA_HEAP_ID,
+		.name	= ION_SECURE_CAMERA_HEAP_NAME,
+	},
+	{
+		.id	= ION_SECURE_CAMERA_SCRATCH_HEAP_ID,
+		.name	= ION_SECURE_CAMERA_SCRATCH_HEAP_NAME,
+	},
 };
 #endif
 

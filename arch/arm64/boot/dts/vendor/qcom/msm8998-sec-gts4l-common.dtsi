@@ -125,19 +125,20 @@
 	};
 
 	/*
-	 * Secure camera carve-outs owned by TrustZone (from Samsung's 4.4 DT).
-	 * Linux must never touch them: an access is a secure fault that
-	 * hangs or resets the board without any log. They sit just below
-	 * 4 GiB, where low-memory allocations (swiotlb, DMA32) land first.
+	 * Secure camera (iris) carve-outs, as in Samsung's 4.4 DT. They stay
+	 * out of the linear map and are only handed out by the secure camera
+	 * ION heaps below, which hyp-assign each buffer to VMID_CP_CAMERA.
+	 * They sit just below 4 GiB, where low-memory allocations (swiotlb,
+	 * DMA32) would otherwise land first.
 	 */
 	sec_secure_camera_scratch_mem: secure_camera_scratch_region@fd600000 {
-		compatible = "removed-dma-pool";
+		compatible = "shared-dma-pool";
 		no-map;
 		reg = <0x0 0xfd600000 0x0 0x200000>;
 	};
 
 	sec_secure_camera_mem: secure_camera_region@fd800000 {
-		compatible = "removed-dma-pool";
+		compatible = "shared-dma-pool";
 		no-map;
 		reg = <0x0 0xfd800000 0x0 0x2800000>;
 	};
@@ -152,6 +153,21 @@
 };
 
 &soc {
+	qcom,ion {
+		/* Samsung secure camera heaps, used by the iris camera HAL */
+		qcom,ion-heap@17 {
+			reg = <17>;
+			memory-region = <&sec_secure_camera_mem>;
+			qcom,ion-heap-type = "HYP_CMA";
+		};
+
+		qcom,ion-heap@18 {
+			reg = <18>;
+			memory-region = <&sec_secure_camera_scratch_mem>;
+			qcom,ion-heap-type = "HYP_CMA";
+		};
+	};
+
 	qcom,memshare {
 		qcom,client_4 {
 			compatible = "qcom,memshare-peripheral";

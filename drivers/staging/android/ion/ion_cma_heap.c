@@ -14,6 +14,7 @@
 #include <linux/scatterlist.h>
 #include <soc/qcom/secure_buffer.h>
 #include <linux/highmem.h>
+#include <linux/dma-mapping.h>
 
 #include "ion.h"
 #include "ion_secure_util.h"
@@ -220,10 +221,143 @@ static struct ion_heap_ops ion_secure_cma_ops = {
 	.unmap_kernel = ion_heap_unmap_kernel,
 };
 
+/*
+ * HYP_CMA heaps backed by a no-map "shared-dma-pool" (the device's coherent
+ * pool) rather than by CMA. Samsung's msm8998 secure camera heaps (17/18)
+ * are described this way. As in the 4.4 driver, a buffer is taken from the
+ * pool (which zeroes it through the pool's write-combined mapping) and then
+ * hyp-assigned to the secure VM named by the CP flags. The memory is never
+ * in the linear map, so no CPU cache maintenance is done on it.
+ */
+struct ion_secure_pool_info {
+	void *vaddr;
+	dma_addr_t handle;
+	unsigned long size;
+};
+
+static void ion_secure_pool_release(struct ion_buffer *buffer)
+{
+	struct ion_secure_pool_info *info = buffer->priv_virt;
+	struct device *dev = buffer->heap->priv;
+
+	dma_release_from_dev_coherent(dev, get_order(info->size), info->vaddr);
+	sg_free_table(buffer->sg_table);
+	kfree(buffer->sg_table);
+	kfree(info);
+}
+
+static void ion_secure_pool_free(struct ion_buffer *buffer)
+{
+	/* On failure the memory stays with the secure VM: leak it */
+	if (ion_hyp_unassign_sg_from_flags(buffer->sg_table, buffer->flags,
+					   true))
+		return;
+
+	ion_secure_pool_release(buffer);
+}
+
+static int ion_secure_pool_allocate(struct ion_heap *heap,
+				    struct ion_buffer *buffer,
+				    unsigned long len, unsigned long flags)
+{
+	struct device *dev = heap->priv;
+	struct ion_secure_pool_info *info;
+	struct sg_table *table;
+	unsigned long pfn;
+	int ret;
+
+	if (!(flags & ION_FLAGS_CP_MASK))
+		return -EINVAL;
+
+	info = kzalloc(sizeof(*info), GFP_KERNEL);
+	if (!info)
+		return -ENOMEM;
+
+	info->size = PAGE_ALIGN(len);
+	if (!dma_alloc_from_dev_coherent(dev, info->size, &info->handle,
+					 &info->vaddr) || !info->vaddr) {
+		ret = -ENOMEM;
+		goto err_info;
+	}
+
+	table = kmalloc(sizeof(*table), GFP_KERNEL);
+	if (!table) {
+		ret = -ENOMEM;
+		goto err_pool;
+	}
+
+	ret = sg_alloc_table(table, 1, GFP_KERNEL);
+	if (ret)
+		goto err_table;
+
+	pfn = PFN_DOWN(info->handle) + dev->dma_pfn_offset;
+	sg_set_page(table->sgl, pfn_to_page(pfn), info->size, 0);
+
+	buffer->priv_virt = info;
+	buffer->sg_table = table;
+
+	ret = ion_hyp_assign_sg_from_flags(table, flags, true);
+	if (ret) {
+		if (ret == -EADDRNOTAVAIL)
+			ion_secure_pool_free(buffer);
+		else
+			ion_secure_pool_release(buffer);
+		buffer->priv_virt = NULL;
+		buffer->sg_table = NULL;
+		return ret;
+	}
+
+	return 0;
+
+err_table:
+	kfree(table);
+err_pool:
+	dma_release_from_dev_coherent(dev, get_order(info->size), info->vaddr);
+err_info:
+	kfree(info);
+	return ret;
+}
+
+static void *ion_secure_pool_map_kernel(struct ion_heap *heap,
+					struct ion_buffer *buffer)
+{
+	pr_info("%s: Mapping non-HLOS accessible buffer disallowed\n",
+		__func__);
+	return NULL;
+}
+
+static int ion_secure_pool_map_user(struct ion_heap *mapper,
+				    struct ion_buffer *buffer,
+				    struct vm_area_struct *vma)
+{
+	pr_info("%s: Mapping non-HLOS accessible buffer disallowed\n",
+		__func__);
+	return -EINVAL;
+}
+
+static struct ion_heap_ops ion_secure_pool_ops = {
+	.allocate = ion_secure_pool_allocate,
+	.free = ion_secure_pool_free,
+	.map_user = ion_secure_pool_map_user,
+	.map_kernel = ion_secure_pool_map_kernel,
+	.unmap_kernel = ion_heap_unmap_kernel,
+};
+
 struct ion_heap *ion_cma_secure_heap_create(struct ion_platform_heap *data)
 {
 	struct ion_cma_heap *cma_heap;
 	struct device *dev = (struct device *)data->priv;
+
+	if (!dev->cma_area && dev->dma_mem) {
+		cma_heap = kzalloc(sizeof(*cma_heap), GFP_KERNEL);
+		if (!cma_heap)
+			return ERR_PTR(-ENOMEM);
+
+		cma_heap->heap.ops = &ion_secure_pool_ops;
+		cma_heap->heap.type =
+			(enum ion_heap_type)ION_HEAP_TYPE_HYP_CMA;
+		return &cma_heap->heap;
+	}
 
 	if (!dev->cma_area)
 		return ERR_PTR(-EINVAL);
