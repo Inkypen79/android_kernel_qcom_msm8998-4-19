@@ -42,6 +42,9 @@
 #include <asoc/wcd9xxx-resmgr-v2.h>
 #include <asoc/wcdcal-hwdep.h>
 #include "wcd934x-dsd.h"
+#if IS_ENABLED(CONFIG_SND_SOC_DBMDX)
+#include "../dbmdx/dbmdx-export.h"
+#endif
 
 #define DRV_NAME "tavil_codec"
 
@@ -10520,6 +10523,11 @@ static int tavil_soc_codec_probe(struct snd_soc_component *component)
 		dev_err(component->dev, "%s: bad pdata\n", __func__);
 		goto err_hwdep;
 	}
+
+#if IS_ENABLED(CONFIG_SND_SOC_DBMDX)
+	/* lets dbmdx switch MIC BIAS2 for its analog mic mode */
+	dbmdx_remote_add_codec_controls(component);
+#endif
 
 	ptr = devm_kzalloc(component->dev, (sizeof(tavil_rx_chs) +
 			   sizeof(tavil_tx_chs)), GFP_KERNEL);
