@@ -951,6 +951,9 @@
 
 &spi_10 {
 	status = "okay";
+	/* gts4l splits CS0 (gpio67) out of spi_10_active; mux it as well */
+	pinctrl-0 = <&spi_10_active &sec_spi_10_cs0_active>;
+	pinctrl-1 = <&spi_10_sleep &sec_spi_10_cs0_sleep>;
 	sec_dbmd8_interface_0: dbmd8_interface@0 {
 		compatible = "dspg,dbmd8-spi";
 		spi-max-frequency = <0xf4240>;
