@@ -578,6 +578,30 @@ static void halt_spmi_pmic_arbiter(void)
 	}
 }
 
+#ifdef CONFIG_POWER_RESET_QCOM_SEC_REASONS
+/*
+ * The Samsung bootloader only leaves recovery mode once the PON spare
+ * register holds NORMALBOOT; the generic REBOOT reason (0x10) is not one
+ * of its codes, so recovery's "reboot system" (cmd "userrequested,...")
+ * booted straight back into recovery. Do what Samsung's 4.4 kernel did:
+ * NORMALBOOT in PON and RESTART_REASON_NORMAL (0) in IMEM, except when
+ * the reboot is a panic or a download-mode reset.
+ */
+static void msm_restart_sec_normal(void)
+{
+#ifdef CONFIG_QCOM_DLOAD_MODE
+	if (in_panic || restart_mode == RESTART_DLOAD) {
+#else
+	if (restart_mode == RESTART_DLOAD) {
+#endif
+		qpnp_pon_set_restart_reason(PON_RESTART_REASON_UNKNOWN);
+		return;
+	}
+	qpnp_pon_set_restart_reason(PON_RESTART_REASON_NORMALBOOT);
+	__raw_writel(0x0, restart_reason);
+}
+#endif
+
 static void msm_restart_prepare(const char *cmd)
 {
 	bool need_warm_reset = false;
@@ -648,13 +672,26 @@ static void msm_restart_prepare(const char *cmd)
 					     restart_reason);
 		} else if (!strncmp(cmd, "edl", 3)) {
 			enable_emergency_dload_mode();
+#ifdef CONFIG_POWER_RESET_QCOM_SEC_REASONS
+		} else if (!strncmp(cmd, "download", 8)) {
+			qpnp_pon_set_restart_reason(
+				PON_RESTART_REASON_DOWNLOAD);
+			__raw_writel(0x0, restart_reason);
+		} else {
+			msm_restart_sec_normal();
+#else
 		} else {
 			qpnp_pon_set_restart_reason(PON_RESTART_REASON_REBOOT);
 			__raw_writel(0x77665501, restart_reason);
+#endif
 		}
 	} else {
+#ifdef CONFIG_POWER_RESET_QCOM_SEC_REASONS
+		msm_restart_sec_normal();
+#else
 		qpnp_pon_set_restart_reason(PON_RESTART_REASON_REBOOT);
 		__raw_writel(0x776655AA, restart_reason);
+#endif
 	}
 
 	flush_cache_all();

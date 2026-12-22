@@ -149,6 +149,17 @@ config POWER_RESET_QCOM
 	  Say Y here if you have a Qualcomm Tecnologies, Inc. board and wish to
 	  enable restart driver.
 
+config POWER_RESET_QCOM_SEC_REASONS
+	bool "Samsung bootloader restart reasons"
+	depends on POWER_RESET_QCOM
+	default n
+	help
+	  Store the restart reasons the Samsung bootloader expects in the
+	  PMIC PON spare register. A normal reboot stores NORMALBOOT, which
+	  is what clears a pending recovery boot, and "download" stores the
+	  download-mode reason. Without this a reboot to system from
+	  recovery boots back into recovery.
+
 config QCOM_DLOAD_MODE
 	bool "Qualcomm Technologies, Inc. download mode"
 	depends on POWER_RESET_QCOM
