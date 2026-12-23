@@ -1,5 +1,11 @@
 menu "Qualcomm ASoC additional codecs"
 
+config SEC_SND_ADAPTATION
+	tristate "Samsung ADSP Adaptation"
+	default n
+	help
+		To add support for Samsung ADSP solution
+
 source "techpack/audio/asoc/codecs/dbmdx/Kconfig"
 
 source "techpack/audio/asoc/codecs/tfa98xx/Kconfig"
