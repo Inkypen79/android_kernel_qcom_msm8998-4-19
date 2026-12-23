@@ -927,10 +927,11 @@ static int sec_audio_voice_tracking_info_get(struct snd_kcontrol *kcontrol,
 	char *param_value;
 	int *update_param_value;
 	struct msm_pcm_routing_bdai_data msm_bedai;
+	struct param_hdr_v3 param_hdr;
 	uint32_t param_length = sizeof(uint32_t);
 	uint32_t param_payload_len = 4 * sizeof(uint32_t);
 
-	param_value = kzalloc(param_length, GFP_KERNEL);
+	param_value = kzalloc(param_length + param_payload_len, GFP_KERNEL);
 	if (!param_value) {
 		pr_err("%s, param memory alloc failed\n", __func__);
 		return -ENOMEM;
@@ -941,11 +942,13 @@ static int sec_audio_voice_tracking_info_get(struct snd_kcontrol *kcontrol,
 			break;
 	}
 	if ((be_idx < MSM_BACKEND_DAI_MAX) && msm_bedai.active) {
-		rc = adm_get_params(SLIMBUS_0_TX, 0,
-				MODULE_ID_PP_SS_REC,
-				PARAM_ID_PP_SS_REC_GETPARAMS,
-				param_length + param_payload_len,
-				param_value);
+		memset(&param_hdr, 0, sizeof(param_hdr));
+		param_hdr.module_id = MODULE_ID_PP_SS_REC;
+		param_hdr.instance_id = INSTANCE_ID_0;
+		param_hdr.param_id = PARAM_ID_PP_SS_REC_GETPARAMS;
+		param_hdr.param_size = param_length + param_payload_len;
+		rc = adm_get_pp_params(SLIMBUS_0_TX, 0, ADM_CLIENT_ID_DEFAULT,
+				       NULL, &param_hdr, param_value);
 		if (rc) {
 			pr_err("%s: get parameters failed:%d\n", __func__, rc);
 			kfree(param_value);
@@ -1183,37 +1186,6 @@ static bool is_voc_state_active(int voc_state)
 	return false;
 }
 
-/* This function must be sync up from voc_set_error_state() of q6voice.c */
-static void voc_set_error_state(uint16_t reset_proc)
-{
-	struct voice_data *v = NULL;
-	int i;
-
-	for (i = 0; i < MAX_VOC_SESSIONS; i++) {
-		v = &common->voice[i];
-		if (v != NULL)
-			v->voc_state = VOC_ERROR;
-	}
-}
-
-/* This function must be sync up from is_source_tracking_shared_memomry_allocated() of q6voice.c */
-static int is_source_tracking_shared_memomry_allocated(void)
-{
-	bool ret;
-
-	pr_debug("%s: Enter\n", __func__);
-
-	if (common->source_tracking_sh_mem.sh_mem_block.client != NULL &&
-	    common->source_tracking_sh_mem.sh_mem_block.handle != NULL)
-		ret = true;
-	else
-		ret = false;
-
-	pr_debug("%s: Exit\n", __func__);
-
-	return ret;
-}
-
 /*//////////////////////////// CVS COMMAND //////////////////////////////*/
 /* This function must be sync up from voice_get_cvs_handle() of q6voice.c */
 static u16 voice_get_cvs_handle(struct voice_data *v)
@@ -1230,7 +1202,6 @@ static u16 voice_get_cvs_handle(struct voice_data *v)
 
 static int32_t q6audio_adaptation_cvs_callback(struct apr_client_data *data, void *priv)
 {
-	int i;
 	uint32_t *ptr = NULL;
 
 	if ((data == NULL) || (priv == NULL)) {
@@ -1249,26 +1220,7 @@ static int32_t q6audio_adaptation_cvs_callback(struct apr_client_data *data, voi
 			this_cvs.apr = NULL;
 		}
 
-		/* Sub-system restart is applicable to all sessions. */
-		for (i = 0; i < MAX_VOC_SESSIONS; i++)
-			common->voice[i].cvs_handle = 0;
-
-		cal_utils_clear_cal_block_q6maps(MAX_VOICE_CAL_TYPES,
-				common->cal_data);
-
-		/* Free the ION memory and clear handles for Source Tracking */
-		if (is_source_tracking_shared_memomry_allocated()) {
-			msm_audio_ion_free(
-			common->source_tracking_sh_mem.sh_mem_block.client,
-			common->source_tracking_sh_mem.sh_mem_block.handle);
-			common->source_tracking_sh_mem.mem_handle = 0;
-			common->source_tracking_sh_mem.sh_mem_block.client =
-									NULL;
-			common->source_tracking_sh_mem.sh_mem_block.handle =
-									NULL;
-		}
-
-		voc_set_error_state(data->reset_proc);
+		/* q6voice handles the voice session state on SSR */
 		return 0;
 	}
 
@@ -1424,7 +1376,6 @@ static u16 voice_get_cvp_handle(struct voice_data *v)
 
 static int32_t q6audio_adaptation_cvp_callback(struct apr_client_data *data, void *priv)
 {
-	int i;
 	uint32_t *ptr = NULL;
 
 	if ((data == NULL) || (priv == NULL)) {
@@ -1443,26 +1394,7 @@ static int32_t q6audio_adaptation_cvp_callback(struct apr_client_data *data, voi
 			this_cvp.apr = NULL;
 		}
 
-		/* Sub-system restart is applicable to all sessions. */
-		for (i = 0; i < MAX_VOC_SESSIONS; i++)
-			common->voice[i].cvp_handle = 0;
-
-		cal_utils_clear_cal_block_q6maps(MAX_VOICE_CAL_TYPES,
-				common->cal_data);
-
-		/* Free the ION memory and clear handles for Source Tracking */
-		if (is_source_tracking_shared_memomry_allocated()) {
-			msm_audio_ion_free(
-			common->source_tracking_sh_mem.sh_mem_block.client,
-			common->source_tracking_sh_mem.sh_mem_block.handle);
-			common->source_tracking_sh_mem.mem_handle = 0;
-			common->source_tracking_sh_mem.sh_mem_block.client =
-									NULL;
-			common->source_tracking_sh_mem.sh_mem_block.handle =
-									NULL;
-		}
-
-		voc_set_error_state(data->reset_proc);
+		/* q6voice handles the voice session state on SSR */
 
 		return 0;
 	}
@@ -2048,19 +1980,18 @@ static const struct snd_kcontrol_new samsung_solution_mixer_controls[] = {
 				sec_voice_dev_info_get, sec_voice_dev_info_put),
 };
 
-static int q6audio_adaptation_platform_probe(struct snd_soc_platform *platform)
+static int q6audio_adaptation_platform_probe(struct snd_soc_component *component)
 {
-	pr_info("%s: platform \n", __func__);
+	pr_info("%s: platform\n", __func__);
 
 	common = voice_get_common_data();
-	snd_soc_add_platform_controls(platform,
+	return snd_soc_add_component_controls(component,
 				samsung_solution_mixer_controls,
 			ARRAY_SIZE(samsung_solution_mixer_controls));
-
-	return 0;
 }
 
-static struct snd_soc_platform_driver q6audio_adaptation = {
+static const struct snd_soc_component_driver q6audio_adaptation = {
+	.name		= "q6audio-adaptation",
 	.probe		= q6audio_adaptation_platform_probe,
 };
 
@@ -2079,15 +2010,16 @@ static int samsung_q6audio_adaptation_probe(struct platform_device *pdev)
 	init_waitqueue_head(&this_cvs.wait);
 	init_waitqueue_head(&this_cvp.wait);
 	mutex_init(&asm_lock);
+	common = voice_get_common_data();
 
-	return snd_soc_register_platform(&pdev->dev,
-				   &q6audio_adaptation);
+	return snd_soc_register_component(&pdev->dev,
+				   &q6audio_adaptation, NULL, 0);
 }
 
 static int samsung_q6audio_adaptation_remove(struct platform_device *pdev)
 {
 	pr_debug("%s\n", __func__);
-	snd_soc_unregister_platform(&pdev->dev);
+	snd_soc_unregister_component(&pdev->dev);
 	return 0;
 }
 
@@ -2107,19 +2039,17 @@ static struct platform_driver samsung_q6audio_adaptation_driver = {
 	.remove = samsung_q6audio_adaptation_remove,
 };
 
-static int __init sec_soc_platform_init(void)
+int __init sec_soc_platform_init(void)
 {
 	pr_debug("%s\n", __func__);
 	return platform_driver_register(&samsung_q6audio_adaptation_driver);
 }
-module_init(sec_soc_platform_init);
 
-static void __exit sec_soc_platform_exit(void)
+void sec_soc_platform_exit(void)
 {
 	pr_debug("%s\n", __func__);
 	platform_driver_unregister(&samsung_q6audio_adaptation_driver);
 }
-module_exit(sec_soc_platform_exit);
 
 MODULE_AUTHOR("SeokYoung Jang, <quartz.jang@samsung.com>");
 MODULE_DESCRIPTION("Samsung ASoC ADSP Adaptation driver");
